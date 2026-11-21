@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>زیج ریتیل | اثبات سود افزایشی واقعی تخفیف‌ها</title>
+  <meta name="description" content="زیج ریتیل، موتور بومی بهینه‌سازی تخفیف و سودآوری برای خرده‌فروشی ایران؛ تعدیل‌شده با تورم، قابل توضیح و مبتنی بر داده فروش.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css?v=8">
+  <script src="/static/vendor/chart.umd.js" defer></script>
+  <script src="/static/app.js?v=9" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">Z</div>
+      <div class="brand-text">
+        <strong>زیج ریتیل</strong>
+        <span>ZIJ RETAIL · PROFIT INTELLIGENCE</span>
+      </div>
+    </div>
+
+    <nav class="nav" aria-label="منوی اصلی">
+      <div class="nav-label">تحلیل و تصمیم</div>
+      <button class="nav-item is-active" data-page="overview">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13h8V3H3v10Zm0 8h8v-6H3v6Zm10 0h8V11h-8v10Zm0-18v6h8V3h-8Z"/></svg>
+        <span>نمای کلی</span>
+      </button>
+      <button class="nav-item" data-page="leaks">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1 21h22L12 2Zm0 6 6.5 11h-13L12 8Zm-1 3v4h2v-4h-2Zm0 5v2h2v-2h-2Z"/></svg>
+        <span>رادار نشت سود</span>
+      </button>
+      <button class="nav-item" data-page="simulator">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16v2H4v-2ZM5 9h2v8H5V9Zm4-5h2v13H9V4Zm4 8h2v5h-2v-5Zm4-6h2v11h-2V6Z"/></svg>
+        <span>شبیه‌ساز پروموشن</span>
+      </button>
+
+      <div class="nav-label">گزارش و پیکربندی</div>
+      <button class="nav-item" data-page="reports">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 2h9l5 5v15H6V2Zm8 1.5V8h4.5L14 3.5ZM8 11v2h8v-2H8Zm0 4v2h8v-2H8Zm0 4v2h5v-2H8Z"/></svg>
+        <span>گزارش مدیریتی</span>
+      </button>
+      <button class="nav-item" data-page="data">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3Zm8 7.5c0 1.7-3.6 3-8 3s-8-1.3-8-3V7c1.7 1.3 4.7 2 8 2s6.3-.7 8-2v3.5Zm0 5c0 1.7-3.6 3-8 3s-8-1.3-8-3V12c1.7 1.3 4.7 2 8 2s6.3-.7 8-2v3.5Z"/></svg>
+        <span>مدیریت داده</span>
+      </button>
+      <button class="nav-item" data-page="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m19.4 13 .1-1-.1-1 2-1.5-2-3.4-2.3 1a8 8 0 0 0-1.7-1L15 3.5h-4l-.4 2.6a8 8 0 0 0-1.7 1l-2.3-1-2 3.4L6.5 11l-.1 1 .1 1-2 1.5 2 3.4 2.3-1a8 8 0 0 0 1.7 1l.4 2.6h4l.4-2.6a8 8 0 0 0 1.7-1l2.3 1 2-3.4-2-1.5ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"/></svg>
+        <span>تنظیمات و روش‌شناسی</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="data-chip">
+        <span class="dot"></span>
+        <div>
+          <span>آخرین داده ثبت‌شده</span>
+          <strong id="side-data-status">در حال بارگذاری…</strong>
+        </div>
+      </div>
+      <div class="sidebar-note">MVP ۰.۳ · داده آزمایشی · گروه مهندسی زیج</div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <button class="icon-btn menu-btn" id="menu-toggle" aria-label="باز و بسته کردن منو">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3V6Zm0 5h18v2H3v-2Zm0 5h18v2H3v-2Z"/></svg>
+      </button>
+      <div class="topbar-title">
+        <span class="eyebrow">داشبورد مدیریتی · گروه گلرنگ</span>
+        <h1 id="page-title">نمای کلی</h1>
+      </div>
+
+      <div class="topbar-controls">
+        <div class="control period-control" title="بازه زمانی تحلیل">
+          <span class="control-label">بازه</span>
+          <select id="date-from" aria-label="از ماه"></select>
+          <span class="sep">تا</span>
+          <select id="date-to" aria-label="تا ماه"></select>
+        </div>
+
+        <div class="control basis-control" title="مبنای نمایش مبالغ">
+          <span class="control-label">مبنای قیمت</span>
+          <div class="segmented" id="basis-toggle">
+            <button type="button" data-basis="nominal" class="is-active">اسمی</button>
+            <button type="button" data-basis="real">تعدیل تورم</button>
+          </div>
+        </div>
+
+        <div class="control base-month-control is-hidden" id="base-month-wrap" title="ماه پایه برای تعدیل تورم">
+          <span class="control-label">ماه پایه</span>
+          <select id="base-month" aria-label="ماه پایه"></select>
+        </div>
+
+        <div class="user-chip" title="کاربر جاری">
+          <span class="avatar">کا</span>
+          <div>
+            <strong>کاربر تحلیلگر</strong>
+            <span>مدیر بازرگانی</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div id="global-alert" class="global-alert is-hidden" role="status"></div>
+
+    <main class="content">
+      <!-- ================= OVERVIEW ================= -->
+      <section class="page is-active" id="page-overview">
+        <div class="insight-banner">
+          <div class="insight-copy">
+            <span class="pill light">اصل راهبردی زیج ریتیل</span>
+            <h2>فقط فروش را زیاد نکن؛ سود افزایشی واقعی را اثبات کن.</h2>
+            <p>از داده فروش و شاخص تورم، نشت حاشیه سود را پیدا کن و پیش از اجرا نقطه بهینه تخفیف را با عدد و دلیل نشان بده.</p>
+          </div>
+          <div class="insight-side">
+            <div class="insight-stamp">
+              <span>ZIJ RETAIL</span>
+              <strong>Don’t just increase sales.<br>Prove incremental profit.</strong>
+            </div>
+            <div class="insight-actions">
+              <button class="btn btn-light" data-goto="leaks">تحلیل تخفیف‌های زیان‌ده</button>
+              <button class="btn btn-outline-light" data-goto="simulator">شبیه‌سازی تخفیف</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="capability-strip">
+          <article class="capability">
+            <span class="capability-emoji" aria-hidden="true">🧭</span>
+            <div>
+              <strong>رادار نشت سود</strong>
+              <p>تفکیک تخفیف سودآور، پرریسک و سودسوز بر پایه فروش مبنا و جانشینی تقاضا.</p>
+            </div>
+          </article>
+          <article class="capability">
+            <span class="capability-emoji" aria-hidden="true">📈</span>
+            <div>
+              <strong>شبیه‌ساز نقطه بهینه</strong>
+              <p>مقایسه سه سناریو و رسم منحنی سود خالص تعدیل‌شده با تورم و محدودیت موجودی.</p>
+            </div>
+          </article>
+          <article class="capability">
+            <span class="capability-emoji" aria-hidden="true">🧾</span>
+            <div>
+              <strong>گزارش اثر مدیریتی</strong>
+              <p>تفکیک ارزش اسمی و واقعی، خروجی PDF و Excel برای تصمیم مدیران ارشد.</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="kpi-grid" id="ov-kpis">
+          <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>روند سود ناخالص و هزینه تخفیف</h3>
+                <p class="muted" id="ov-period-note">ماهانه در بازه انتخاب‌شده</p>
+              </div>
+              <span class="badge badge-soft" id="ov-basis-badge">اسمی</span>
+            </div>
+            <div class="chart-wrap chart-lg"><canvas id="ov-monthly"></canvas></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>ترکیب وضعیت تخفیف‌ها</h3>
+                <p class="muted">بر پایه اثر سود خالص و ریسک جانشینی</p>
+              </div>
+            </div>
+            <div class="donut-layout">
+              <div class="chart-wrap donut-wrap"><canvas id="ov-status"></canvas></div>
+              <div class="legend-list" id="ov-status-legend"></div>
+            </div>
+            <div class="mini-stats" id="ov-mini-stats"></div>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>هزینه تخفیف به تفکیک دسته کالایی</h3>
+                <p class="muted">در بازه انتخاب‌شده</p>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="ov-category"></canvas></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>بیشترین نشت سود</h3>
+                <p class="muted">تخفیف‌هایی با بیشترین اثر منفی بر سود خالص</p>
+              </div>
+              <button class="link-btn" data-goto="leaks">مشاهده همه</button>
+            </div>
+            <div class="table-wrap compact">
+              <table class="table" id="ov-top-leaks">
+                <thead>
+                  <tr><th>کالا</th><th>تخفیف</th><th>اثر سود خالص</th><th>وضعیت</th></tr>
+                </thead>
+                <tbody><tr><td colspan="4" class="empty">در حال محاسبه…</td></tr></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= LEAKS ================= -->
+      <section class="page" id="page-leaks">
+        <div class="page-head">
+          <div>
+            <h2>رادار نشت سود</h2>
+            <p class="muted">کالبدشکافی تخفیف‌های گذشته و تشخیص مواردی که فروش ویترین را بالا برده‌اند اما سود خالص واقعی را کاهش داده‌اند.</p>
+          </div>
+          <div class="page-actions">
+            <span class="badge badge-soft" id="leaks-period-badge">—</span>
+            <button class="btn btn-secondary" id="leaks-report-link">گزارش مدیریتی</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-grid-4" id="leaks-kpis">
+          <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+        </div>
+
+        <div class="panel filters-panel">
+          <div class="filters-grid">
+            <label class="field">
+              <span>دسته کالایی</span>
+              <select id="flt-category"><option value="">همه دسته‌ها</option></select>
+            </label>
+            <label class="field">
+              <span>کالا (SKU)</span>
+              <select id="flt-sku"><option value="">همه کالاها</option></select>
+            </label>
+            <label class="field">
+              <span>خوشه فروشگاهی</span>
+              <select id="flt-cluster"><option value="">همه خوشه‌ها</option></select>
+            </label>
+            <label class="field">
+              <span>وضعیت</span>
+              <select id="flt-status">
+                <option value="">همه وضعیت‌ها</option>
+                <option value="GREEN">سودآور</option>
+                <option value="YELLOW">اثر کم / ریسک جانشینی</option>
+                <option value="RED">هدررفت حاشیه سود</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>حداقل تخفیف (٪)</span>
+              <input type="number" id="flt-discount-min" min="0" max="100" step="1" placeholder="۰">
+            </label>
+            <label class="field">
+              <span>حداکثر تخفیف (٪)</span>
+              <input type="number" id="flt-discount-max" min="0" max="100" step="1" placeholder="۱۰۰">
+            </label>
+            <div class="field filter-actions">
+              <span>&nbsp;</span>
+              <button class="btn btn-secondary" id="flt-reset">پاک‌کردن فیلترها</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>جدول تحلیل تخفیف‌ها</h3>
+              <p class="muted" id="leaks-count">—</p>
+            </div>
+            <div class="panel-tools">
+              <span class="badge badge-soft" id="leaks-basis-badge">اسمی</span>
+              <span class="badge badge-soft" id="leaks-data-asof">—</span>
+            </div>
+          </div>
+          <div id="leaks-warning"></div>
+          <div class="table-wrap">
+            <table class="table table-hover" id="leaks-table">
+              <thead>
+                <tr>
+                  <th data-sort="product_name" class="sortable">کالا</th>
+                  <th data-sort="cluster" class="sortable">خوشه</th>
+                  <th data-sort="discount_pct" class="sortable numeric">تخفیف</th>
+                  <th data-sort="promo_units" class="sortable numeric">فروش دوره تخفیف</th>
+                  <th data-sort="gross_margin_pct" class="sortable numeric">حاشیه سود</th>
+                  <th data-sort="incremental_units" class="sortable numeric">فروش افزایشی</th>
+                  <th data-sort="cannibalization_rate" class="sortable numeric">جانشینی</th>
+                  <th data-sort="net_profit_impact" class="sortable numeric">اثر سود خالص</th>
+                  <th data-sort="status" class="sortable">وضعیت</th>
+                </tr>
+              </thead>
+              <tbody id="leaks-tbody">
+                <tr><td colspan="9" class="empty">در حال محاسبه…</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-foot">
+            <span class="muted">برای مشاهده جزئیات، روی هر ردیف کلیک کنید.</span>
+            <div class="legend-inline">
+              <span><i class="status-dot green"></i>سودآور</span>
+              <span><i class="status-dot yellow"></i>اثر کم / ریسک جانشینی</span>
+              <span><i class="status-dot red"></i>هدررفت حاشیه سود</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SIMULATOR ================= -->
+      <section class="page" id="page-simulator">
+        <div class="page-head">
+          <div>
+            <h2>شبیه‌ساز پروموشن</h2>
+            <p class="muted">پیش از ابلاغ تخفیف، درصد پیشنهادی را با فروش مبنا، کشش قیمتی، جانشینی و تورم دوره بسنجید.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-secondary" id="sim-reset">بازنشانی پارامترها</button>
+            <button class="btn btn-primary" id="sim-run">اجرای شبیه‌سازی</button>
+            <button class="btn btn-ghost" id="sim-export">خروجی PDF</button>
+          </div>
+        </div>
+
+        <div class="sim-layout">
+          <aside class="panel sim-form-panel">
+            <div class="panel-head">
+              <div>
+                <h3>پارامترهای ورودی</h3>
+                <p class="muted">امکان ویرایش دستی پارامترهای اصلی</p>
+              </div>
+            </div>
+            <form id="sim-form" class="form-grid">
+              <label class="field span-2">
+                <span>کالا / SKU</span>
+                <select id="sim-sku" required></select>
+              </label>
+              <label class="field">
+                <span>دسته کالایی</span>
+                <input type="text" id="sim-category" readonly>
+              </label>
+              <label class="field">
+                <span>خوشه فروشگاهی</span>
+                <select id="sim-cluster"></select>
+              </label>
+              <label class="field">
+                <span>قیمت فروش فعلی (ریال)</span>
+                <input type="number" id="sim-price" min="0" step="1000" required>
+              </label>
+              <label class="field">
+                <span>بهای تمام‌شده واحد (ریال)</span>
+                <input type="number" id="sim-cost" min="0" step="1000" required>
+              </label>
+              <label class="field">
+                <span>موجودی انبار (واحد)</span>
+                <input type="number" id="sim-inventory" min="0" step="1" required>
+              </label>
+              <label class="field">
+                <span>درصد تخفیف سنتی (٪)</span>
+                <input type="number" id="sim-discount" min="0" max="80" step="0.5" required>
+              </label>
+              <label class="field">
+                <span>کشش قیمتی</span>
+                <input type="number" id="sim-elasticity" min="-12" max="-0.1" step="0.01" required>
+              </label>
+              <label class="field">
+                <span>نرخ تورم سالانه (٪)</span>
+                <input type="number" id="sim-inflation" min="0" max="300" step="0.1" required>
+              </label>
+              <label class="field">
+                <span>نرخ جانشینی (٪)</span>
+                <input type="number" id="sim-cannibalization" min="0" max="100" step="0.5" required>
+              </label>
+              <label class="field">
+                <span>مدت تخفیف (روز)</span>
+                <input type="number" id="sim-duration" min="1" max="90" step="1" required>
+              </label>
+              <label class="field">
+                <span>تقاضای پایه روزانه (واحد)</span>
+                <input type="number" id="sim-baseline" min="0" step="0.1" required>
+              </label>
+              <div class="span-2 hint-box" id="sim-source-note">
+                پارامترها از تاریخچه فروش همان کالا و خوشه استخراج می‌شوند.
+              </div>
+            </form>
+
+            <div class="sim-form-footer">
+              <button class="btn btn-primary block" id="sim-run-2">اجرای شبیه‌سازی</button>
+              <div class="split-actions">
+                <button class="btn btn-secondary" id="sim-save">ذخیره سناریو</button>
+                <button class="btn btn-ghost" id="sim-compare">مقایسه سناریوها</button>
+              </div>
+            </div>
+          </aside>
+
+          <div class="sim-main">
+            <div class="panel recommendation-panel" id="sim-recommendation">
+              <div class="rec-copy">
+                <span class="pill dark">پیشنهاد زیج</span>
+                <div class="rec-product" id="sim-rec-product"></div>
+                <h3 id="sim-rec-title">در حال آماده‌سازی…</h3>
+                <p id="sim-rec-subtitle">موتور محاسباتی در حال اجرای سناریوها است.</p>
+              </div>
+              <div class="rec-number">
+                <span>درصد تخفیف بهینه</span>
+                <strong id="sim-rec-discount">—</strong>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h3>نمودار بهینه‌سازی سود</h3>
+                  <p class="muted">اثر درصد تخفیف بر سود افزایشی خالص</p>
+                </div>
+                <div class="chart-legend-inline">
+                  <span><i class="line-dot navy"></i>سود افزایشی خالص</span>
+                  <span><i class="line-dot teal"></i>تعدیل‌شده با تورم</span>
+                  <span><i class="line-dot amber"></i>نقطه پیشنهادی</span>
+                </div>
+              </div>
+              <div class="chart-wrap chart-lg"><canvas id="sim-curve"></canvas></div>
+            </div>
+
+            <div class="kpi-grid kpi-grid-4" id="sim-outputs">
+              <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+            </div>
+
+            <div class="grid-2 sim-detail-grid">
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h3>مقایسه سناریوها</h3>
+                    <p class="muted">بدون تخفیف · تخفیف سنتی · پیشنهاد زیج</p>
+                  </div>
+                  <span class="badge badge-soft" id="sim-inflation-note">—</span>
+                </div>
+                <div class="table-wrap">
+                  <table class="table comparison-table" id="sim-comparison">
+                    <thead>
+                      <tr><th>شاخص</th><th>بدون تخفیف</th><th>تخفیف سنتی</th><th>پیشنهاد زیج</th></tr>
+                    </thead>
+                    <tbody><tr><td colspan="4" class="empty">در حال محاسبه…</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="panel">
+                <div class="panel-head">
+                  <div>
+                    <h3>هشدار موجودی انبار</h3>
+                    <p class="muted">مقایسه تقاضای پیش‌بینی‌شده با موجودی قابل فروش</p>
+                  </div>
+                </div>
+                <div class="stock-alert" id="sim-stock">
+                  <span class="stock-dot"></span>
+                  <div>
+                    <strong>در حال بررسی…</strong>
+                    <p>نتیجه پس از اجرای شبیه‌سازی نمایش داده می‌شود.</p>
+                  </div>
+                </div>
+                <div class="stock-meter"><div class="stock-meter-bar" id="sim-stock-bar"></div></div>
+                <ul class="check-list" id="sim-assumptions"></ul>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-head">
+                <div>
+                  <h3>سناریوهای ذخیره‌شده</h3>
+                  <p class="muted">پیشنهادهای موتور محاسباتی برای دوره بعد</p>
+                </div>
+                <button class="link-btn" id="sim-refresh-scenarios">به‌روزرسانی</button>
+              </div>
+              <div id="sim-scenarios" class="scenario-list">
+                <p class="empty">هنوز سناریویی ذخیره نشده است.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= REPORTS ================= -->
+      <section class="page" id="page-reports">
+        <div class="page-head">
+          <div>
+            <h2>گزارش اثر مدیریتی</h2>
+            <p class="muted">خلاصه عملکرد تخفیف‌ها، نشت حاشیه سود و فرصت بازیابی سود برای دوره انتخابی.</p>
+          </div>
+          <div class="page-actions">
+            <button class="btn btn-primary" id="report-pdf">خروجی PDF</button>
+            <button class="btn btn-secondary" id="report-excel">خروجی Excel</button>
+          </div>
+        </div>
+
+        <div class="report-hero" id="report-hero">
+          <div>
+            <span class="pill light">جمع‌بندی مدیریتی</span>
+            <h3 id="report-hero-title">در حال محاسبه…</h3>
+            <p id="report-hero-subtitle">—</p>
+          </div>
+          <div class="report-hero-meta">
+            <span id="report-period">—</span>
+            <span id="report-generated">—</span>
+          </div>
+        </div>
+
+        <div class="kpi-grid kpi-grid-4" id="report-kpis">
+          <div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>سود ناخالص اسمی و تعدیل‌شده با تورم</h3>
+                <p class="muted" id="report-real-base-note">—</p>
+              </div>
+              <span class="badge badge-soft" id="report-inflation-badge">—</span>
+            </div>
+            <div class="chart-wrap chart-lg"><canvas id="report-monthly"></canvas></div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>پیشنهادهای کلیدی دوره بعد</h3>
+                <p class="muted">بر پایه قواعد قابل توضیح موتور محاسباتی</p>
+              </div>
+            </div>
+            <ul class="recommendation-list" id="report-recommendations">
+              <li class="empty">در حال محاسبه…</li>
+            </ul>
+            <div class="uplift-box">
+              <span>سود افزایشی تخمینی پیشنهاد زیج نسبت به تخفیف سنتی</span>
+              <strong id="report-uplift">—</strong>
+              <small id="report-uplift-note">—</small>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>تخفیف‌های دوره</h3>
+              <p class="muted" id="report-events-count">—</p>
+            </div>
+            <div class="panel-tools">
+              <span class="badge badge-soft" id="report-quality-badge">—</span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table" id="report-events">
+              <thead>
+                <tr>
+                  <th>کالا</th><th>خوشه</th><th>دوره</th><th class="numeric">تخفیف</th>
+                  <th class="numeric">فروش دوره</th><th class="numeric">اثر سود خالص</th><th>وضعیت</th>
+                </tr>
+              </thead>
+              <tbody><tr><td colspan="7" class="empty">در حال محاسبه…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel methodology-panel">
+          <div class="panel-head">
+            <div>
+              <h3>یادداشت روش‌شناسی و محدودیت‌ها</h3>
+              <p class="muted">شفافیت محاسبات، ردیابی داده و تفکیک Actual / Estimated / Predicted</p>
+            </div>
+          </div>
+          <div id="report-methodology" class="methodology-grid"></div>
+          <div id="report-warnings" class="warning-list"></div>
+        </div>
+      </section>
+
+      <!-- ================= DATA ================= -->
+      <section class="page" id="page-data">
+        <div class="page-head">
+          <div>
+            <h2>مدیریت داده</h2>
+            <p class="muted">شروع بدون اصطکاک با CSV یا Excel، ثبت شاخص تورم و تولید تحلیل؛ بدون نیاز به تغییر سیستم فعلی.</p>
+          </div>
+          <div class="page-actions">
+            <a class="btn btn-ghost" href="/api/data/template" download>دانلود قالب CSV</a>
+            <a class="btn btn-ghost" href="/api/data/promo-calendar" download>تقویم پروموشن آزمایشی</a>
+          </div>
+        </div>
+
+        <div class="stepper">
+          <div class="step is-active"><span>۱</span>بارگذاری داده فروش</div>
+          <div class="step" id="step-2"><span>۲</span>ثبت شاخص تورم</div>
+          <div class="step" id="step-3"><span>۳</span>اعتبارسنجی و پیش‌نمایش</div>
+          <div class="step" id="step-4"><span>۴</span>تأیید و تولید تحلیل</div>
+        </div>
+
+        <div class="grid-2 data-top-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>بارگذاری فایل فروش</h3>
+                <p class="muted">CSV یا Excel با ستون‌های استاندارد (حداکثر ۶۰ مگابایت)</p>
+              </div>
+            </div>
+            <label class="dropzone" id="upload-dropzone" for="upload-input">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 7 8h3v6h4V8h3l-5-5Zm-7 15h14v3H5v-3Z"/></svg>
+              <strong>فایل را اینجا رها کنید یا کلیک کنید</strong>
+              <span>فرمت‌های مجاز: CSV، XLSX · داده حداقل ۶ ماه برای تحلیل قابل اتکا توصیه می‌شود</span>
+              <input type="file" id="upload-input" accept=".csv,.xlsx,.xls" hidden>
+            </label>
+            <div class="upload-meta" id="upload-file-meta"></div>
+            <div class="inline-actions">
+              <button class="btn btn-primary" id="upload-validate" disabled>اعتبارسنجی فایل</button>
+              <button class="btn btn-secondary" id="upload-import" disabled>تأیید و ورود داده</button>
+            </div>
+            <p class="muted small" id="upload-hint">پس از اعتبارسنجی، امکان تأیید ورود داده فعال می‌شود.</p>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <div>
+                <h3>شاخص تورم ایران</h3>
+                <p class="muted">نرخ ماهانه و شاخص تجمعی؛ مبنای تعدیل ارزش واقعی مبالغ</p>
+              </div>
+              <span class="badge badge-soft" id="inflation-source">—</span>
+            </div>
+            <div class="inflation-summary" id="inflation-summary"></div>
+            <div class="table-wrap inflation-wrap">
+              <table class="table slim" id="inflation-table">
+                <thead><tr><th>ماه</th><th class="numeric">نرخ ماهانه (٪)</th><th class="numeric">شاخص</th></tr></thead>
+                <tbody><tr><td colspan="3" class="empty">در حال بارگذاری…</td></tr></tbody>
+              </table>
+            </div>
+            <div class="inline-actions">
+              <button class="btn btn-primary" id="inflation-save">ذخیره شاخص تورم</button>
+              <label class="btn btn-secondary file-btn">بارگذاری فایل تورم
+                <input type="file" id="inflation-file" accept=".csv,.xlsx" hidden>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel is-hidden" id="validation-panel">
+          <div class="panel-head">
+            <div>
+              <h3>نتیجه اعتبارسنجی</h3>
+              <p class="muted" id="validation-file">—</p>
+            </div>
+            <span class="badge" id="validation-badge">—</span>
+          </div>
+          <div class="validation-grid" id="validation-cards"></div>
+          <div id="validation-issues"></div>
+          <div class="table-wrap">
+            <table class="table slim" id="validation-preview">
+              <thead></thead><tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>پیش‌نمایش داده جاری</h3>
+              <p class="muted">آخرین رکوردهای فروش واردشده به سیستم</p>
+            </div>
+            <div class="panel-tools">
+              <span class="badge badge-soft" id="preview-count">—</span>
+              <button class="btn btn-secondary btn-sm" id="data-reset">بازتولید داده آزمایشی</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="table slim" id="preview-table">
+              <thead>
+                <tr><th>تاریخ</th><th>شعبه</th><th>خوشه</th><th>کالا</th><th>دسته</th><th class="numeric">تعداد</th><th class="numeric">قیمت فروش</th><th class="numeric">تخفیف</th><th class="numeric">موجودی</th></tr>
+              </thead>
+              <tbody><tr><td colspan="9" class="empty">در حال بارگذاری…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= SETTINGS ================= -->
+      <section class="page" id="page-settings">
+        <div class="page-head">
+          <div>
+            <h2>تنظیمات و روش‌شناسی</h2>
+            <p class="muted">پارامترهای نمایش، آستانه‌های تصمیم و تعریف ریاضی شاخص‌ها.</p>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="panel">
+            <div class="panel-head"><div><h3>پیکربندی نمایش</h3><p class="muted">روی همه صفحات اعمال می‌شود</p></div></div>
+            <div class="form-grid">
+              <label class="field">
+                <span>مبنای قیمت</span>
+                <select id="settings-basis">
+                  <option value="nominal">اسمی (Nominal)</option>
+                  <option value="real">تعدیل‌شده با تورم (Inflation-Adjusted)</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>ماه پایه تعدیل</span>
+                <select id="settings-base-month"></select>
+              </label>
+              <label class="field">
+                <span>نام سازمان</span>
+                <input type="text" id="settings-company" value="گروه گلرنگ">
+              </label>
+              <label class="field">
+                <span>نام کاربر</span>
+                <input type="text" id="settings-user" value="کاربر تحلیلگر">
+              </label>
+              <div class="field span-2">
+                <span>واحد پول</span>
+                <div class="static-value">ریال ایران (IRR) · نمایش فارسی ارقام و تاریخ جلالی</div>
+              </div>
+              <div class="field span-2">
+                <span>آستانه‌های تصمیم</span>
+                <div class="threshold-grid" id="settings-thresholds"></div>
+              </div>
+            </div>
+            <div class="inline-actions">
+              <button class="btn btn-primary" id="settings-save">ذخیره تنظیمات نمایش</button>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><div><h3>وضعیت داده و تورم</h3><p class="muted">داده آزمایشی کنترل‌شده، قابل جایگزینی با داده واقعی</p></div></div>
+            <div class="stat-list" id="settings-stats"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <div>
+              <h3>تعریف شاخص‌ها و قواعد محاسبه</h3>
+              <p class="muted">هر شاخص دارای تعریف ریاضی و منبع داده مشخص است.</p>
+            </div>
+          </div>
+          <div class="methodology-grid" id="settings-methodology"></div>
+          <div class="note-box">
+            <strong>تفکیک قطعیت داده</strong>
+            <p>مقادیر <span class="tag actual">واقعی</span> از داده ثبت‌شده محاسبه شده‌اند، مقادیر <span class="tag estimated">برآوردی</span> از مدل آماری می‌آیند و مقادیر <span class="tag predicted">پیش‌بینی</span> خروجی شبیه‌ساز هستند. تحلیل تاریخی رابطه همبستگی را نشان می‌دهد؛ برای اثبات علیت، آزمون گروه آزمایش و کنترل لازم است.</p>
+          </div>
+          <div class="about-box">
+            <div class="brand-mark small">Z</div>
+            <div>
+              <strong>زیج ریتیل (Zij Retail) · محصول گروه مهندسی زیج</strong>
+              <p>موتور بومی و قابل توضیح بهینه‌سازی تخفیف و سودآوری برای خرده‌فروشی ایران؛ تعدیل‌شده با تورم، با شروع بدون اصطکاک از CSV/Excel · <span class="latin">zijEG.ir</span></p>
+              <div class="about-tags">
+                <span class="about-tag live">هم‌اکنون: رادار نشت سود</span>
+                <span class="about-tag live">شبیه‌ساز پروموشن</span>
+                <span class="about-tag live">گزارش اثر مدیریتی</span>
+                <span class="about-tag roadmap">نقشه راه: Twin-Branch Tracker</span>
+                <span class="about-tag roadmap">Smart Expiry Bundling</span>
+                <span class="about-tag roadmap">اتصال API به ERP</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- ================= DETAIL MODAL ================= -->
+<div class="modal-backdrop is-hidden" id="modal-backdrop">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-head">
+      <div>
+        <span class="eyebrow" id="modal-eyebrow">جزئیات تخفیف</span>
+        <h3 id="modal-title">—</h3>
+        <p class="muted" id="modal-subtitle">—</p>
+      </div>
+      <div class="modal-head-actions">
+        <span class="badge" id="modal-status">—</span>
+        <button class="icon-btn" id="modal-close" aria-label="بستن">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6 10.6 12 5 6.4 6.4 5Z"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="modal-body" id="modal-body">
+      <div class="empty">در حال بارگذاری…</div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast is-hidden" role="status"></div>
+</body>
+</html>

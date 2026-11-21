@@ -1,0 +1,1 @@
+"""Zij Retail application package."""
