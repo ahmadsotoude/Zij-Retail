@@ -169,7 +169,17 @@ class ReasonPDF(FPDF):
         self.multi_cell(175, 4.2, message, align="R")
         self.set_y(y + 19)
 
-    def line_chart(self, curve: list[dict], recommended: float, traditional: float) -> None:
+    def line_chart(
+        self,
+        curve: list[dict],
+        recommended: float,
+        traditional: float,
+        x_key: str = "discount_pct",
+        x_max: float = 60.0,
+        ticks: tuple[int, ...] = (0, 15, 30, 45, 60),
+        x_suffix: str = "٪",
+        chart_title: str = "سود افزایشی خالص (ریال) بر حسب درصد تخفیف",
+    ) -> None:
         if not curve:
             return
         if self.get_y() > 200:
@@ -179,6 +189,7 @@ class ReasonPDF(FPDF):
         min_v, max_v = min(values + [0]), max(values + [0])
         if max_v == min_v:
             max_v += 1
+        span = max(1.0, float(x_max))
         self.set_fill_color(250, 251, 253)
         self.set_draw_color(*LINE)
         self.rect(x0, y0, width, height, style="DF")
@@ -187,7 +198,8 @@ class ReasonPDF(FPDF):
         self.line(x0, zero_y, x0 + width, zero_y)
         points = []
         for point in curve:
-            px = x0 + point["discount_pct"] / 60 * width
+            xv = float(point.get(x_key, 0))
+            px = x0 + min(span, max(0.0, xv)) / span * width
             py = y0 + height - (point["net_incremental_profit"] - min_v) / (max_v - min_v) * height
             points.append((px, py))
         self.set_draw_color(*NAVY)
@@ -195,21 +207,21 @@ class ReasonPDF(FPDF):
         for i in range(1, len(points)):
             self.line(points[i - 1][0], points[i - 1][1], points[i][0], points[i][1])
         self.set_line_width(0.2)
-        rx = x0 + recommended / 60 * width
+        rx = x0 + min(span, max(0.0, float(recommended))) / span * width
         self.set_draw_color(*GREEN)
         self.line(rx, y0, rx, y0 + height)
-        tx = x0 + traditional / 60 * width
+        tx = x0 + min(span, max(0.0, float(traditional))) / span * width
         self.set_draw_color(*YELLOW)
         self.line(tx, y0, tx, y0 + height)
         self.set_font("Vazir", "", 6.5)
         self.set_text_color(*MUTED)
-        for tick in (0, 15, 30, 45, 60):
-            self.set_xy(x0 + tick / 60 * width - 5, y0 + height + 1)
-            self.cell(10, 4, to_persian_digits(tick) + "٪", align="C")
+        for tick in ticks:
+            self.set_xy(x0 + min(span, float(tick)) / span * width - 6, y0 + height + 1)
+            self.cell(12, 4, to_persian_digits(tick) + x_suffix, align="C")
         self.set_xy(x0, y0 - 6)
         self.set_font("Vazir", "", 7)
         self.set_text_color(*NAVY)
-        self.cell(0, 4, "سود افزایشی خالص (ریال) بر حسب درصد تخفیف", align="R")
+        self.cell(0, 4, chart_title, align="R")
         self.set_y(y0 + height + 8)
 
 
@@ -287,15 +299,19 @@ def report_pdf(report: dict) -> bytes:
         pdf.paragraph(f"{to_persian_digits(index)}. {item}", size=8.4, height=5.4)
     pdf.ln(1)
 
-    pdf.section_title("۳. تخفیف‌های با بیشترین اثر منفی بر سود")
+    pdf.section_title("۳. طرح‌ها و تخفیف‌های با بیشترین اثر منفی بر سود")
     top_rows = report.get("events", [])[:10]
     pdf.table(
-        ["کالا", "خوشه", "تخفیف", "فروش افزایشی", "جانشینی", "اثر سود خالص", "وضعیت"],
+        ["کالا", "خوشه", "نوع طرح", "فروش افزایشی", "جانشینی", "اثر سود خالص", "وضعیت"],
         [
             [
                 event.get("product_name", ""),
                 event.get("cluster", ""),
-                to_persian_digits(f"{event.get('discount_pct', 0):.0f}") + "٪",
+                (
+                    f"قسطی {to_persian_digits(event.get('installment_months', 0))}م"
+                    if event.get("event_type") == "installment"
+                    else f"تخفیف {to_persian_digits(int(round(event.get('discount_pct', 0))))}٪"
+                ),
                 to_persian_digits(f"{event.get('incremental_units', 0):,.0f}"),
                 "—" if event.get("cannibalization_rate") is None else to_persian_digits(f"{event.get('cannibalization_rate', 0) * 100:.0f}") + "٪",
                 format_rial(event.get("net_profit_impact", 0), compact=True),
@@ -303,7 +319,7 @@ def report_pdf(report: dict) -> bytes:
             ]
             for event in top_rows
         ],
-        [34, 18, 13, 22, 17, 36, 40],
+        [32, 17, 19, 21, 16, 36, 39],
         ["R", "R", "C", "C", "C", "C", "C"],
         font_size=6.8,
     )
@@ -316,6 +332,9 @@ def report_pdf(report: dict) -> bytes:
         "revenue": "درآمد",
         "gross_profit": "سود ناخالص",
         "discount_cost": "هزینه تخفیف",
+        "installment_pmt": "محاسبه قسط بازار ایران",
+        "installment_pv": "ارزش حال فروش قسطی",
+        "installment_cannibalization": "مهاجرت نقدی به قسطی",
         "baseline": "فروش مبنا و فروش افزایشی",
         "cannibalization": "جانشینی",
         "net_profit_impact": "اثر سود خالص",
@@ -392,15 +411,17 @@ def report_excel(report: dict) -> bytes:
     summary["B10"].font = header_font
     summary["C10"].font = header_font
     kpi_rows = [
-        ("تعداد تخفیف‌های تحلیل‌شده", kpis["total_events"]),
-        ("هزینه تخفیف کل (ریال)", kpis["total_discount"]),
+        ("تعداد پروموشن‌ها و طرح‌های تحلیل‌شده", kpis["total_events"]),
+        ("تعداد طرح‌های فروش قسطی", kpis.get("installment_events", 0)),
+        ("هزینه تخفیف نقدی کل (ریال)", kpis["total_discount"]),
+        ("هزینه تأمین مالی و کارمزد قسطی (ریال)", kpis.get("total_installment_cost", 0)),
         ("هدررفت برآوردی حاشیه سود (ریال)", kpis["margin_leakage"]),
         ("فرصت بازیابی سود (ریال)", kpis["potential_recovery"]),
         ("نرخ جانشینی (٪)", round((kpis["cannibalization_rate"] or 0) * 100, 1)),
-        ("تعداد تخفیف سودآور", kpis["green_count"]),
-        ("تعداد تخفیف با ریسک جانشینی", kpis["yellow_count"]),
-        ("تعداد تخفیف هدررفت سود", kpis["red_count"]),
-        ("سود افزایشی تخمینی پیشنهاد زیج نسبت به تخفیف سنتی (ریال)", report["estimated_uplift_vs_traditional"]),
+        ("تعداد طرح سودآور", kpis["green_count"]),
+        ("تعداد طرح با ریسک جانشینی", kpis["yellow_count"]),
+        ("تعداد طرح هدررفت سود", kpis["red_count"]),
+        ("سود افزایشی تخمینی پیشنهاد زیج نسبت به وضع موجود (ریال)", report["estimated_uplift_vs_traditional"]),
         ("سود ناخالص اسمی (ریال)", report["nominal_gp"]),
         ("سود ناخالص تعدیل‌شده با تورم (ریال)", report["real_gp"]),
     ]
@@ -415,10 +436,10 @@ def report_excel(report: dict) -> bytes:
         summary[f"B{i}"].border = border
         summary[f"C{i}"].border = border
 
-    summary["B24"] = "پیشنهادهای کلیدی"
-    summary["B24"].font = Font(name="Tahoma", bold=True, color="182B47", size=11)
-    for i, item in enumerate(report.get("recommendations", []), start=25):
-        summary[f"B{i}"] = f"{i - 24}. {item}"
+    summary["B26"] = "پیشنهادهای کلیدی"
+    summary["B26"].font = Font(name="Tahoma", bold=True, color="182B47", size=11)
+    for i, item in enumerate(report.get("recommendations", []), start=27):
+        summary[f"B{i}"] = f"{i - 26}. {item}"
         summary[f"B{i}"].font = body_font
         summary[f"B{i}"].alignment = Alignment(wrap_text=True, horizontal="right")
         summary.row_dimensions[i].height = 30
@@ -426,9 +447,9 @@ def report_excel(report: dict) -> bytes:
     summary.column_dimensions["B"].width = 58
     summary.column_dimensions["C"].width = 24
 
-    events_sheet = workbook.create_sheet("تخفیف‌های تحلیل‌شده")
+    events_sheet = workbook.create_sheet("طرح‌ها و تخفیف‌ها")
     events_sheet.sheet_view.rightToLeft = True
-    headers = ["کالا", "شناسه کالا", "دسته", "خوشه شعبه", "شروع", "پایان", "تخفیف (٪)", "فروش دوره (واحد)", "حاشیه ناخالص (٪)", "فروش افزایشی (واحد)", "جانشینی (٪)", "اثر سود خالص (ریال)", "وضعیت", "کیفیت داده"]
+    headers = ["کالا", "شناسه کالا", "نوع طرح", "دسته", "خوشه شعبه", "شروع", "پایان", "تخفیف (٪)", "تعداد اقساط", "هزینه اقساط (ریال)", "فروش دوره (واحد)", "حاشیه ناخالص (٪)", "فروش افزایشی (واحد)", "جانشینی (٪)", "اثر سود خالص (ریال)", "وضعیت", "کیفیت داده"]
     for col, header in enumerate(headers, start=1):
         cell = events_sheet.cell(row=1, column=col, value=header)
         cell.fill = header_fill
@@ -439,11 +460,14 @@ def report_excel(report: dict) -> bytes:
         values = [
             event.get("product_name"),
             event.get("sku"),
+            event.get("event_type_label", "تخفیف نقدی"),
             event.get("category"),
             event.get("cluster"),
             event.get("start_label"),
             event.get("end_label"),
             event.get("discount_pct"),
+            event.get("installment_months", 0),
+            event.get("installment_cost", 0),
             event.get("promo_units"),
             event.get("gross_margin_pct"),
             event.get("incremental_units"),
@@ -456,13 +480,13 @@ def report_excel(report: dict) -> bytes:
             cell = events_sheet.cell(row=r, column=col, value=value)
             cell.font = body_font
             cell.border = border
-            cell.alignment = Alignment(horizontal="right" if col in (1, 3, 4, 5, 6, 13, 14) else "center", vertical="center")
-            if col in (12,):
+            cell.alignment = Alignment(horizontal="right" if col in (1, 3, 4, 5, 6, 7, 16, 17) else "center", vertical="center")
+            if col in (10, 15):
                 cell.number_format = "#,##0"
         if r % 2 == 0:
             for col in range(1, len(headers) + 1):
                 events_sheet.cell(row=r, column=col).fill = PatternFill("solid", fgColor="F7F9FC")
-    widths = [34, 14, 16, 16, 18, 18, 12, 16, 16, 18, 14, 22, 20, 14]
+    widths = [32, 13, 14, 16, 15, 17, 17, 11, 12, 18, 15, 15, 17, 13, 21, 19, 14]
     for i, width in enumerate(widths, start=1):
         events_sheet.column_dimensions[get_column_letter(i)].width = width
     events_sheet.freeze_panes = "A2"
@@ -515,6 +539,9 @@ def report_excel(report: dict) -> bytes:
         "revenue": "درآمد",
         "gross_profit": "سود ناخالص",
         "discount_cost": "هزینه تخفیف",
+        "installment_pmt": "محاسبه قسط بازار ایران",
+        "installment_pv": "ارزش حال فروش قسطی",
+        "installment_cannibalization": "مهاجرت نقدی به قسطی",
         "baseline": "فروش مبنا و افزایشی",
         "cannibalization": "جانشینی",
         "net_profit_impact": "اثر سود خالص",
@@ -551,12 +578,16 @@ def report_excel(report: dict) -> bytes:
 def simulation_pdf(result: dict, product: dict, user: str = "") -> bytes:
     pdf = ReasonPDF()
     pdf.add_page()
+    is_inst = result.get("sale_mode") == "installment"
     meta = [
         f"کالا: {product.get('product_name', '')} ({product.get('sku', '')})",
         f"خوشه: {product.get('cluster', '—')}",
         f"تاریخ: {result.get('generated_at', '')[:10]}",
     ]
-    pdf.header_band("گزارش شبیه‌سازی پروموشن", "مقایسه سناریوی بدون تخفیف، تخفیف سنتی و پیشنهاد زیج", meta)
+    if is_inst:
+        pdf.header_band("گزارش شبیه‌سازی فروش قسطی", "مقایسه فروش نقدی، تخفیف سنتی، طرح قسطی انتخابی و پیشنهاد بهینه زیج", meta)
+    else:
+        pdf.header_band("گزارش شبیه‌سازی پروموشن", "مقایسه سناریوی بدون تخفیف، تخفیف سنتی و پیشنهاد زیج", meta)
 
     inputs = result["inputs"]
     pdf.section_title("۱. پارامترهای شبیه‌سازی")
@@ -579,37 +610,79 @@ def simulation_pdf(result: dict, product: dict, user: str = "") -> bytes:
 
     recommended = result["recommended"]
     pdf.set_y(pdf.get_y() + 2)
-    pdf.kpi_card(106, pdf.get_y(), 90, 22, "درصد تخفیف پیشنهادی زیج", to_persian_digits(f"{result['recommended_discount']:.0f}") + "٪", "نقطه حداکثر سود افزایشی خالص با محدودیت موجودی", GREEN)
-    pdf.kpi_card(14, pdf.get_y(), 88, 22, "سود افزایشی خالص (تعدیل‌شده با تورم)", format_rial(recommended["real_net_incremental_profit"], compact=True), "در مقایسه با عدم اجرای تخفیف", NAVY)
-    pdf.set_y(pdf.get_y() + 27)
+    if is_inst:
+        plan = result.get("recommended_plan") or {}
+        pdf.kpi_card(106, pdf.get_y(), 90, 22, "پیشنهاد بهینه زیج برای فروش قسطی", plan.get("label", "—"), "حداکثر سود افزایشی خالص ارزش‌حال‌شده با محدودیت موجودی", GREEN)
+        pdf.kpi_card(14, pdf.get_y(), 88, 22, "سود افزایشی خالص ارزش‌حال‌شده", format_rial(recommended["net_incremental_profit"], compact=True), f"در برابر سود ظاهری اسمی {format_rial(recommended.get('nominal_net_incremental_profit', 0), compact=True)}", NAVY)
+        pdf.set_y(pdf.get_y() + 27)
 
-    pdf.section_title("۲. نمودار بهینه‌سازی سود")
-    pdf.line_chart(result["curve"], result["recommended_discount"], result["traditional"]["discount_pct"])
+        selected = result.get("selected") or recommended
+        ue = selected.get("unit_economics") or {}
+        pdf.section_title("۲. ساختار قسطی انتخابی (به‌ازای هر واحد کالا)")
+        pdf.table(
+            ["پیش‌پرداخت", "مبلغ هر قسط", "جمع پرداختی مشتری", "کارمزد پلتفرم", "هزینه زمانی پول", "ارزش حال دریافتی", "نرخ سر‌به‌سر ماهانه"],
+            [[
+                format_rial(ue.get("down_payment", 0), compact=True),
+                format_rial(ue.get("monthly_installment", 0), compact=True),
+                format_rial(ue.get("customer_total_paid", 0), compact=True),
+                format_rial(ue.get("platform_fee", 0), compact=True),
+                format_rial(ue.get("financing_cost", 0), compact=True),
+                format_rial(ue.get("pv_inflow", 0), compact=True),
+                to_persian_digits(f"{ue.get('breakeven_monthly_rate_pct', 0):.2f}") + "٪",
+            ]],
+            [25, 27, 28, 24, 26, 28, 24],
+            ["C"] * 7,
+            font_size=6.8,
+        )
 
-    pdf.section_title("۳. مقایسه سناریوها")
+        pdf.section_title("۳. نمودار سود واقعی بر حسب تعداد اقساط")
+        max_m = max((pt.get("months", 0) for pt in result.get("curve", [])), default=18)
+        pdf.line_chart(
+            result["curve"],
+            plan.get("months", 0),
+            inputs.get("installment_months", 0),
+            x_key="months",
+            x_max=float(max(18, max_m)),
+            ticks=(0, 3, 6, 9, 12, 15, 18),
+            x_suffix=" قسط",
+            chart_title="سود افزایشی خالص ارزش‌حال‌شده (ریال) بر حسب تعداد اقساط",
+        )
+    else:
+        pdf.kpi_card(106, pdf.get_y(), 90, 22, "درصد تخفیف پیشنهادی زیج", to_persian_digits(f"{result['recommended_discount']:.0f}") + "٪", "نقطه حداکثر سود افزایشی خالص با محدودیت موجودی", GREEN)
+        pdf.kpi_card(14, pdf.get_y(), 88, 22, "سود افزایشی خالص (تعدیل‌شده با تورم)", format_rial(recommended["real_net_incremental_profit"], compact=True), "در مقایسه با عدم اجرای تخفیف", NAVY)
+        pdf.set_y(pdf.get_y() + 27)
+
+        pdf.section_title("۲. نمودار بهینه‌سازی سود")
+        pdf.line_chart(result["curve"], result["recommended_discount"], result["traditional"]["discount_pct"])
+
+    pdf.section_title("۴. مقایسه سناریوها" if is_inst else "۳. مقایسه سناریوها")
     comparison = result["comparison"]
     pdf.table(
-        ["سناریو", "تخفیف", "حجم فروش", "درآمد", "سود ناخالص", "هزینه تخفیف", "سود افزایشی خالص", "سود واقعی افزایشی"],
+        ["سناریو", "طرح / تخفیف", "حجم فروش", "درآمد", "سود ناخالص", "هزینه طرح", "سود افزایشی خالص", "سود واقعی افزایشی"],
         [[
             item["label"],
-            to_persian_digits(f"{item['discount_pct']:.0f}") + "٪",
+            (
+                f"{to_persian_digits(item.get('installment_months', 0))} قسط"
+                if item.get("installment_months", 0) > 0
+                else to_persian_digits(f"{item['discount_pct']:.0f}") + "٪"
+            ),
             to_persian_digits(f"{item['sold_volume']:,.0f}"),
             format_rial(item["revenue"], compact=True),
             format_rial(item["gross_profit"], compact=True),
-            format_rial(item["discount_cost"], compact=True),
+            format_rial(item.get("installment_cost", 0) + item.get("discount_cost", 0), compact=True),
             format_rial(item["net_incremental_profit"], compact=True),
             format_rial(item["real_net_incremental_profit"], compact=True),
         ] for item in comparison],
-        [26, 13, 19, 24, 24, 22, 26, 26],
+        [27, 15, 18, 24, 24, 21, 26, 25],
         ["R", "C", "C", "C", "C", "C", "C", "C"],
         font_size=6.8,
     )
 
     stock = result["stock_alert"]
-    pdf.section_title("۴. هشدار موجودی")
+    pdf.section_title("۵. هشدار موجودی" if is_inst else "۴. هشدار موجودی")
     coverage = stock.get("coverage_pct") or 0
     pdf.alert_box(stock["level"], stock["label"], stock["message"] + f" پوشش موجودی: {to_persian_digits(f'{coverage:.0f}')}٪")
-    pdf.section_title("۵. مفروضات و روش")
+    pdf.section_title("۶. مفروضات و روش" if is_inst else "۵. مفروضات و روش")
     for item in result.get("assumptions", []):
         pdf.paragraph("• " + item, size=7.6, height=4.6)
     pdf.paragraph(

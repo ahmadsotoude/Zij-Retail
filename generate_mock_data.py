@@ -112,7 +112,17 @@ PRODUCTS = [
     {"SKU": "SKU-7002", "Product_Name": "عطر و ادکلن ۵۰ میلی‌لیتری", "Emoji": "🌸", "Category": "هدایا و آرایشی", "Price": 4_900_000, "CostRatio": 0.15, "Demand": 2.5, "Elasticity": -8.0, "StockDays": 90},
     {"SKU": "SKU-7003", "Product_Name": "کرم ضدآفتاب SPF50", "Emoji": "☀️", "Category": "هدایا و آرایشی", "Price": 1_450_000, "CostRatio": 0.20, "Demand": 4, "Elasticity": -7.8, "StockDays": 80},
     {"SKU": "SKU-7004", "Product_Name": "ست مراقبت از پوست", "Emoji": "🧖", "Category": "هدایا و آرایشی", "Price": 3_200_000, "CostRatio": 0.18, "Demand": 3, "Elasticity": -8.0, "StockDays": 85},
+    # لوازم خانگی و دیجیتال — high-ticket items ideal for BNPL & Iranian installment plans
+    {"SKU": "SKU-8001", "Product_Name": "اسپرسوساز خانگی اتوماتیک", "Emoji": "☕", "Category": "لوازم خانگی و دیجیتال", "Price": 28_500_000, "CostRatio": 0.64, "Demand": 1.4, "Elasticity": -4.8, "StockDays": 45},
+    {"SKU": "SKU-8002", "Product_Name": "جاروبرقی ۲۰۰۰ وات", "Emoji": "🧹", "Category": "لوازم خانگی و دیجیتال", "Price": 19_200_000, "CostRatio": 0.68, "Demand": 1.8, "Elasticity": -4.6, "StockDays": 42},
+    {"SKU": "SKU-8003", "Product_Name": "سرخ‌کن بدون روغن ۶ لیتری", "Emoji": "🍟", "Category": "لوازم خانگی و دیجیتال", "Price": 14_800_000, "CostRatio": 0.62, "Demand": 2.1, "Elasticity": -5.1, "StockDays": 46},
+    {"SKU": "SKU-8004", "Product_Name": "هدفون بی‌سیم نویزکنسلینگ", "Emoji": "🎧", "Category": "لوازم خانگی و دیجیتال", "Price": 9_600_000, "CostRatio": 0.58, "Demand": 2.4, "Elasticity": -5.3, "StockDays": 48},
 ]
+
+INSTALLMENT_ELIGIBLE_SKUS = {
+    "SKU-2002", "SKU-7001", "SKU-7002", "SKU-7004",
+    "SKU-8001", "SKU-8002", "SKU-8003", "SKU-8004",
+}
 
 # Multiplicative monthly seasonality by category (month numbers 1..12).
 SEASONALITY = {
@@ -123,6 +133,7 @@ SEASONALITY = {
     "نوشیدنی": {1: 0.8, 2: 0.82, 3: 0.92, 4: 1.05, 5: 1.2, 6: 1.32, 7: 1.38, 8: 1.32, 9: 1.15, 10: 0.98, 11: 0.85, 12: 0.8},
     "تنقلات": {1: 1.1, 2: 1.08, 3: 1.12, 4: 1.05, 5: 1.0, 6: 0.96, 7: 0.95, 8: 0.96, 9: 1.0, 10: 1.04, 11: 1.08, 12: 1.12},
     "هدایا و آرایشی": {1: 1.26, 2: 1.18, 3: 1.14, 4: 1.06, 5: 1.0, 6: 0.94, 7: 0.9, 8: 0.94, 9: 1.0, 10: 1.06, 11: 1.16, 12: 1.24},
+    "لوازم خانگی و دیجیتال": {1: 1.16, 2: 1.10, 3: 1.12, 4: 1.02, 5: 0.96, 6: 0.95, 7: 0.94, 8: 0.98, 9: 1.02, 10: 1.04, 11: 1.08, 12: 1.15},
 }
 
 WEEKDAY_FACTOR = {0: 0.96, 1: 0.95, 2: 0.97, 3: 1.06, 4: 1.14, 5: 1.02, 6: 0.99}
@@ -161,6 +172,52 @@ EVENT_WINDOWS = [
         "visibility": (1.10, 1.15),
         "prepull": (0.01, 0.04),
         "elasticity_factor": 1.0,
+    },
+]
+
+# Installment / BNPL campaigns reflecting Iranian market archetypes:
+# - green: 6-month store installment (30% down, 2.5%/mo) or 4-month BNPL (25% down, 3% fee)
+# - yellow: 6-month 0% customer rate (10% down, 4% fee, notable pull-forward)
+# - red: 12-month 0% customer rate, 0% down, 4.5% fee + 2.5% default (inflation-eroded leak)
+INSTALLMENT_WINDOWS = [
+    {
+        "profile": "green",
+        "offset_days": 38,
+        "months": 6,
+        "down_payment": 30.0,
+        "monthly_rate": 2.5,
+        "platform_fee": 0.0,
+        "default_rate": 1.0,
+        "method": "reducing",
+        "lift": (1.28, 1.40),
+        "post_pull": (0.05, 0.12),
+        "prepull": (0.01, 0.03),
+    },
+    {
+        "profile": "yellow",
+        "offset_days": 92,
+        "months": 4,
+        "down_payment": 0.0,
+        "monthly_rate": 0.0,
+        "platform_fee": 4.2,
+        "default_rate": 0.0,
+        "method": "reducing",
+        "lift": (1.18, 1.26),
+        "post_pull": (0.76, 0.90),
+        "prepull": (0.05, 0.10),
+    },
+    {
+        "profile": "red",
+        "offset_days": 152,
+        "months": 12,
+        "down_payment": 0.0,
+        "monthly_rate": 0.0,
+        "platform_fee": 4.8,
+        "default_rate": 2.5,
+        "method": "reducing",
+        "lift": (1.08, 1.15),
+        "post_pull": (0.12, 0.20),
+        "prepull": (0.01, 0.03),
     },
 ]
 
@@ -212,6 +269,13 @@ def build_events(rng: random.Random, start: date, end: date) -> list[dict]:
                     "End_Date": event_end,
                     "Duration": duration,
                     "Discount": rng.randint(*window["discount"]),
+                    "Payment_Type": "cash",
+                    "Installment_Months": 0,
+                    "Down_Payment_Pct": 0.0,
+                    "Installment_Rate_Pct": 0.0,
+                    "Platform_Fee_Pct": 0.0,
+                    "Default_Rate_Pct": 0.0,
+                    "Installment_Method": "reducing",
                     "Profile": window["profile"],
                     "Elasticity": round(elasticity, 2),
                     "Post_Pull": round(rng.uniform(*window["post_pull"]), 2),
@@ -219,6 +283,43 @@ def build_events(rng: random.Random, start: date, end: date) -> list[dict]:
                     "PrePull": round(rng.uniform(*window["prepull"]), 3),
                 }
             )
+
+        if product["SKU"] in INSTALLMENT_ELIGIBLE_SKUS:
+            for w_idx, window in enumerate(INSTALLMENT_WINDOWS):
+                window_start = end - timedelta(days=window["offset_days"])
+                duration = rng.randint(7, 10)
+                event_start = window_start + timedelta(days=rng.randint(0, 2))
+                event_end = event_start + timedelta(days=duration - 1)
+                if event_start < start:
+                    continue
+                cluster = clusters[(product_index + 3 + w_idx) % len(clusters)]
+                event_idx += 1
+                events.append(
+                    {
+                        "Event_ID": f"EVT-{event_idx:03d}",
+                        "SKU": product["SKU"],
+                        "Product_Name": product["Product_Name"],
+                        "Emoji": product["Emoji"],
+                        "Category": product["Category"],
+                        "Branch_Cluster": cluster,
+                        "Start_Date": event_start,
+                        "End_Date": event_end,
+                        "Duration": duration,
+                        "Discount": 0,
+                        "Payment_Type": "installment",
+                        "Installment_Months": window["months"],
+                        "Down_Payment_Pct": window["down_payment"],
+                        "Installment_Rate_Pct": window["monthly_rate"],
+                        "Platform_Fee_Pct": window["platform_fee"],
+                        "Default_Rate_Pct": window["default_rate"],
+                        "Installment_Method": window["method"],
+                        "Profile": window["profile"],
+                        "Elasticity": round(float(product["Elasticity"]), 2),
+                        "Post_Pull": round(rng.uniform(*window["post_pull"]), 2),
+                        "Visibility": round(rng.uniform(*window["lift"]), 3),
+                        "PrePull": round(rng.uniform(*window["prepull"]), 3),
+                    }
+                )
     return events
 
 
@@ -272,14 +373,20 @@ def generate(out_dir: Path, seed: int = 42, days: int | None = None) -> dict:
                         active_event = ev
                         discount_pct = float(ev["Discount"])
                         event_infl = month_idx / index.get(month_key(ev["Start_Date"]), month_idx) - 1
-                        real_price_change = (1 - discount_pct / 100.0) / (1 + event_infl) - 1
-                        event_multiplier = max(0.55, (1 + ev["Elasticity"] * real_price_change) * ev["Visibility"])
+                        if ev["Payment_Type"] == "installment":
+                            event_multiplier = max(0.75, ev["Visibility"])
+                        else:
+                            real_price_change = (1 - discount_pct / 100.0) / (1 + event_infl) - 1
+                            event_multiplier = max(0.55, (1 + ev["Elasticity"] * real_price_change) * ev["Visibility"])
                     elif ev["End_Date"] < d <= post_end:
                         active_event = ev
                         elapsed = (d - ev["End_Date"]).days
                         span = max(1, (post_end - ev["End_Date"]).days)
                         decay = max(0.35, 1 - 0.75 * elapsed / span)
-                        lift_ratio = max(0.0, (ev["Visibility"] * (1 + ev["Elasticity"] * (-float(ev["Discount"]) / 100.0))) - 1)
+                        if ev["Payment_Type"] == "installment":
+                            lift_ratio = max(0.0, ev["Visibility"] - 1)
+                        else:
+                            lift_ratio = max(0.0, (ev["Visibility"] * (1 + ev["Elasticity"] * (-float(ev["Discount"]) / 100.0))) - 1)
                         event_multiplier = max(0.2, 1 - ev["Post_Pull"] * lift_ratio * decay)
                     else:
                         continue
@@ -301,10 +408,25 @@ def generate(out_dir: Path, seed: int = 42, days: int | None = None) -> dict:
                 selling_price = list_price
                 if discount_pct > 0:
                     selling_price = _round_price(list_price * (1 - discount_pct / 100))
-                if active_event and active_event["Start_Date"] <= d <= active_event["End_Date"]:
+                is_active_window = bool(active_event and active_event["Start_Date"] <= d <= active_event["End_Date"])
+                if is_active_window:
                     discount_value = round(float(active_event["Discount"]), 1)
+                    payment_type = active_event["Payment_Type"]
+                    inst_months = int(active_event["Installment_Months"])
+                    down_pct = float(active_event["Down_Payment_Pct"])
+                    inst_rate = float(active_event["Installment_Rate_Pct"])
+                    plat_fee = float(active_event["Platform_Fee_Pct"])
+                    def_rate = float(active_event["Default_Rate_Pct"])
+                    inst_method = active_event["Installment_Method"]
                 else:
                     discount_value = 0.0
+                    payment_type = "cash"
+                    inst_months = 0
+                    down_pct = 0.0
+                    inst_rate = 0.0
+                    plat_fee = 0.0
+                    def_rate = 0.0
+                    inst_method = "reducing"
 
                 rows.append(
                     {
@@ -327,6 +449,13 @@ def generate(out_dir: Path, seed: int = 42, days: int | None = None) -> dict:
                         "Customer_Count": int(max(0, round(sold * rng.uniform(2.2, 4.2) + rng.uniform(0, 5)))),
                         "Competitor_Price": _round_price(list_price * rng.uniform(0.93, 1.07)),
                         "Stockout_Flag": stockout,
+                        "Payment_Type": payment_type,
+                        "Installment_Months": inst_months,
+                        "Down_Payment_Pct": down_pct,
+                        "Installment_Rate_Pct": inst_rate,
+                        "Platform_Fee_Pct": plat_fee,
+                        "Default_Rate_Pct": def_rate,
+                        "Installment_Method": inst_method,
                     }
                 )
                 d += timedelta(days=1)
@@ -350,15 +479,18 @@ def generate(out_dir: Path, seed: int = 42, days: int | None = None) -> dict:
     calendar_path = out_dir / "mock_promo_calendar.csv"
     calendar.to_csv(calendar_path, index=False, encoding="utf-8-sig")
 
-    # A small upload template with the required schema.
+    # A small upload template with the required schema + optional installment columns.
     template_cols = [
         "Date", "Branch_ID", "SKU", "Category", "Quantity", "Selling_Price",
         "Unit_Cost", "Discount", "Inventory", "Inflation_Index", "Product_Name", "Emoji",
+        "Payment_Type", "Installment_Months", "Down_Payment_Pct", "Installment_Rate_Pct",
+        "Platform_Fee_Pct", "Default_Rate_Pct", "Installment_Method",
     ]
     sample = pd.DataFrame(
         [
-            {"Date": "2026-10-01", "Branch_ID": "BR-101", "SKU": "SKU-1001", "Category": "لبنیات", "Quantity": 32, "Selling_Price": 512000, "Unit_Cost": 401000, "Discount": 0, "Inventory": 210, "Inflation_Index": 2.9, "Product_Name": "شیر پرچرب ۱ لیتری", "Emoji": "🥛"},
-            {"Date": "2026-10-02", "Branch_ID": "BR-101", "SKU": "SKU-1001", "Category": "لبنیات", "Quantity": 48, "Selling_Price": 435000, "Unit_Cost": 402000, "Discount": 15, "Inventory": 160, "Inflation_Index": 2.9, "Product_Name": "شیر پرچرب ۱ لیتری", "Emoji": "🥛"},
+            {"Date": "2026-10-01", "Branch_ID": "BR-101", "SKU": "SKU-1001", "Category": "لبنیات", "Quantity": 32, "Selling_Price": 512000, "Unit_Cost": 401000, "Discount": 0, "Inventory": 210, "Inflation_Index": 2.9, "Product_Name": "شیر پرچرب ۱ لیتری", "Emoji": "🥛", "Payment_Type": "cash", "Installment_Months": 0, "Down_Payment_Pct": 0, "Installment_Rate_Pct": 0, "Platform_Fee_Pct": 0, "Default_Rate_Pct": 0, "Installment_Method": "reducing"},
+            {"Date": "2026-10-02", "Branch_ID": "BR-101", "SKU": "SKU-1001", "Category": "لبنیات", "Quantity": 48, "Selling_Price": 435000, "Unit_Cost": 402000, "Discount": 15, "Inventory": 160, "Inflation_Index": 2.9, "Product_Name": "شیر پرچرب ۱ لیتری", "Emoji": "🥛", "Payment_Type": "cash", "Installment_Months": 0, "Down_Payment_Pct": 0, "Installment_Rate_Pct": 0, "Platform_Fee_Pct": 0, "Default_Rate_Pct": 0, "Installment_Method": "reducing"},
+            {"Date": "2026-10-03", "Branch_ID": "BR-101", "SKU": "SKU-8001", "Category": "لوازم خانگی و دیجیتال", "Quantity": 6, "Selling_Price": 38900000, "Unit_Cost": 24900000, "Discount": 0, "Inventory": 40, "Inflation_Index": 2.9, "Product_Name": "اسپرسوساز خانگی اتوماتیک", "Emoji": "☕", "Payment_Type": "installment", "Installment_Months": 6, "Down_Payment_Pct": 30, "Installment_Rate_Pct": 2.5, "Platform_Fee_Pct": 0, "Default_Rate_Pct": 1.0, "Installment_Method": "reducing"},
         ],
         columns=template_cols,
     )

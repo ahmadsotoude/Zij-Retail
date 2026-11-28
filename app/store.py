@@ -32,10 +32,14 @@ REQUIRED_COLUMNS = [
 OPTIONAL_COLUMNS = [
     "Product_Name", "Emoji", "Branch_Name", "Branch_Cluster", "Region", "Store_Area",
     "Customer_Count", "Competitor_Price", "Stockout_Flag", "Transaction_ID",
+    "Payment_Type", "Installment_Months", "Down_Payment_Pct", "Installment_Rate_Pct",
+    "Platform_Fee_Pct", "Default_Rate_Pct", "Installment_Method",
 ]
 NUMERIC_COLUMNS = [
     "Quantity", "Selling_Price", "Unit_Cost", "Discount", "Inventory",
     "Inflation_Index", "Store_Area", "Customer_Count", "Competitor_Price", "Stockout_Flag",
+    "Installment_Months", "Down_Payment_Pct", "Installment_Rate_Pct",
+    "Platform_Fee_Pct", "Default_Rate_Pct",
 ]
 
 COLUMN_ALIASES = {
@@ -60,6 +64,19 @@ COLUMN_ALIASES = {
     "competitor_price": "Competitor_Price", "قیمت رقیب": "Competitor_Price",
     "stockout_flag": "Stockout_Flag", "flag": "Stockout_Flag", "کمبود موجودی": "Stockout_Flag",
     "transaction_id": "Transaction_ID", "شناسه تراکنش": "Transaction_ID",
+    "payment_type": "Payment_Type", "sale_type": "Payment_Type", "payment_mode": "Payment_Type",
+    "نوع پرداخت": "Payment_Type", "روش پرداخت": "Payment_Type", "نوع فروش": "Payment_Type",
+    "installment_months": "Installment_Months", "months": "Installment_Months", "tenor": "Installment_Months",
+    "تعداد اقساط": "Installment_Months", "تعداد قسط": "Installment_Months", "مدت اقساط": "Installment_Months",
+    "down_payment_pct": "Down_Payment_Pct", "down_payment": "Down_Payment_Pct",
+    "درصد پیش پرداخت": "Down_Payment_Pct", "پیش پرداخت": "Down_Payment_Pct", "درصد پیش‌پرداخت": "Down_Payment_Pct", "پیش‌پرداخت": "Down_Payment_Pct",
+    "installment_rate_pct": "Installment_Rate_Pct", "installment_rate": "Installment_Rate_Pct", "monthly_rate": "Installment_Rate_Pct",
+    "نرخ سود اقساط": "Installment_Rate_Pct", "سود اقساط": "Installment_Rate_Pct", "کارمزد ماهانه": "Installment_Rate_Pct",
+    "platform_fee_pct": "Platform_Fee_Pct", "platform_fee": "Platform_Fee_Pct", "bnpl_fee": "Platform_Fee_Pct",
+    "کارمزد پلتفرم": "Platform_Fee_Pct", "کارمزد درگاه": "Platform_Fee_Pct", "کارمزد پذیرنده": "Platform_Fee_Pct",
+    "default_rate_pct": "Default_Rate_Pct", "default_rate": "Default_Rate_Pct",
+    "ریسک نکول": "Default_Rate_Pct", "نرخ نکول": "Default_Rate_Pct",
+    "installment_method": "Installment_Method", "روش محاسبه قسط": "Installment_Method", "روش قسط": "Installment_Method",
 }
 
 FAILURE_FIELDS = ("Date", "Quantity", "Selling_Price", "Unit_Cost", "Discount", "Inventory")
@@ -144,6 +161,26 @@ def _parse_dates(series: pd.Series) -> tuple[pd.Series, int]:
     return parsed, int(parsed.isna().sum())
 
 
+def _normalize_payment_type(value) -> str:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return ""
+    text = str(value).strip().lower()
+    if text in {"installment", "installments", "bnpl", "credit", "قسطی", "اقساط", "اقساطی", "اعتباری", "چکی"}:
+        return "installment"
+    if text in {"cash", "نقد", "نقدی", ""}:
+        return "cash" if text else ""
+    return "cash"
+
+
+def _normalize_installment_method(value) -> str:
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return "reducing"
+    text = str(value).strip().lower()
+    if text in {"flat", "simple", "ساده", "بازاری", "فلت"}:
+        return "flat"
+    return "reducing"
+
+
 def coerce_dataframe(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     """Normalise column names, types and add defaults. Returns df and issues."""
     df, extras, original_columns = normalize_columns(raw)
@@ -176,6 +213,14 @@ def coerce_dataframe(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     df["Inflation_Index"] = df["Inflation_Index"].fillna(0.0)
     for column in ("Store_Area", "Customer_Count", "Competitor_Price", "Stockout_Flag"):
         df[column] = df[column].fillna(0)
+    for column in ("Installment_Months", "Down_Payment_Pct", "Installment_Rate_Pct", "Platform_Fee_Pct", "Default_Rate_Pct"):
+        df[column] = df[column].fillna(0.0)
+    df["Installment_Months"] = df["Installment_Months"].round().astype(int)
+    df["Payment_Type"] = df["Payment_Type"].map(_normalize_payment_type)
+    inferred_installment = (df["Payment_Type"] == "") & (df["Installment_Months"] > 0)
+    df.loc[inferred_installment, "Payment_Type"] = "installment"
+    df["Payment_Type"] = df["Payment_Type"].replace("", "cash")
+    df["Installment_Method"] = df["Installment_Method"].map(_normalize_installment_method)
 
     df = df[df["Date"].notna()].copy()
     return df, {
@@ -194,6 +239,9 @@ def _invalid_mask(df: pd.DataFrame) -> dict[str, pd.Series]:
         "بهای تمام‌شده منفی": df["Unit_Cost"].fillna(0) < 0,
         "تخفیف خارج از بازه ۰ تا ۱۰۰": (df["Discount"].fillna(0) < 0) | (df["Discount"].fillna(0) > 100),
         "موجودی منفی": df["Inventory"].fillna(0) < 0,
+        "تعداد اقساط نامعتبر": (df["Installment_Months"].fillna(0) < 0) | (df["Installment_Months"].fillna(0) > 60) | ((df["Payment_Type"] == "installment") & (df["Installment_Months"].fillna(0) <= 0)),
+        "پیش‌پرداخت خارج از بازه ۰ تا ۱۰۰": (df["Down_Payment_Pct"].fillna(0) < 0) | (df["Down_Payment_Pct"].fillna(0) > 100),
+        "کارمزد پلتفرم یا ریسک نکول نامعتبر": (df["Platform_Fee_Pct"].fillna(0) < 0) | (df["Platform_Fee_Pct"].fillna(0) > 50) | (df["Default_Rate_Pct"].fillna(0) < 0) | (df["Default_Rate_Pct"].fillna(0) > 50),
     }
 
 
@@ -250,7 +298,16 @@ def validate_file(path: Path, original_name: str) -> dict:
                         "date": format_jalali(row["Date"]) if pd.notna(row["Date"]) else "—",
                         "sku": str(row.get("SKU") or ""),
                     })
-    for label in ("تاریخ نامعتبر", "تعداد منفی", "قیمت فروش نامعتبر", "تخفیف خارج از بازه ۰ تا ۱۰۰", "موجودی منفی"):
+    for label in (
+        "تاریخ نامعتبر",
+        "تعداد منفی",
+        "قیمت فروش نامعتبر",
+        "تخفیف خارج از بازه ۰ تا ۱۰۰",
+        "موجودی منفی",
+        "تعداد اقساط نامعتبر",
+        "پیش‌پرداخت خارج از بازه ۰ تا ۱۰۰",
+        "کارمزد پلتفرم یا ریسک نکول نامعتبر",
+    ):
         if invalid_counts.get(label):
             fatal_errors.append(f"{invalid_counts[label]} ردیف دارای «{label}» است.")
 
@@ -304,6 +361,8 @@ def validate_file(path: Path, original_name: str) -> dict:
             "selling_price": _safe_number(row.get("Selling_Price")),
             "unit_cost": _safe_number(row.get("Unit_Cost")),
             "discount": _safe_number(row.get("Discount")),
+            "payment_type": str(row.get("Payment_Type") or "cash"),
+            "installment_months": int(row.get("Installment_Months") or 0),
             "inventory": _safe_number(row.get("Inventory")),
             "emoji": _preview_emoji(row.get("Emoji"), row.get("Category")),
         })
@@ -583,7 +642,8 @@ def data_summary() -> dict:
             "latest_label": inflation["Month_Label"].iloc[-1] if not inflation.empty else None,
             "annual_rate": annual_rate({str(r["Month"]): float(r["Index"]) for _, r in inflation.iterrows()}, max(inflation["Month"])) if not inflation.empty else None,
         },
-        "promo_rows": int((df["Discount"] > 0).sum()),
+        "promo_rows": int(((df["Discount"] > 0) | (df["Payment_Type"] == "installment")).sum()),
+        "installment_rows": int((df["Payment_Type"] == "installment").sum()),
         "file_mb": round(stat.st_size / (1024 * 1024), 2),
     }
 

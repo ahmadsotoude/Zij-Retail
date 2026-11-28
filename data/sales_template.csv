@@ -1,3 +1,4 @@
-﻿Date,Branch_ID,SKU,Category,Quantity,Selling_Price,Unit_Cost,Discount,Inventory,Inflation_Index,Product_Name,Emoji
-2026-10-01,BR-101,SKU-1001,لبنیات,32,512000,401000,0,210,2.9,شیر پرچرب ۱ لیتری,🥛
-2026-10-02,BR-101,SKU-1001,لبنیات,48,435000,402000,15,160,2.9,شیر پرچرب ۱ لیتری,🥛
+﻿Date,Branch_ID,SKU,Category,Quantity,Selling_Price,Unit_Cost,Discount,Inventory,Inflation_Index,Product_Name,Emoji,Payment_Type,Installment_Months,Down_Payment_Pct,Installment_Rate_Pct,Platform_Fee_Pct,Default_Rate_Pct,Installment_Method
+2026-10-01,BR-101,SKU-1001,لبنیات,32,512000,401000,0,210,2.9,شیر پرچرب ۱ لیتری,🥛,cash,0,0,0.0,0,0.0,reducing
+2026-10-02,BR-101,SKU-1001,لبنیات,48,435000,402000,15,160,2.9,شیر پرچرب ۱ لیتری,🥛,cash,0,0,0.0,0,0.0,reducing
+2026-10-03,BR-101,SKU-8001,لوازم خانگی و دیجیتال,6,38900000,24900000,0,40,2.9,اسپرسوساز خانگی اتوماتیک,☕,installment,6,30,2.5,0,1.0,reducing
