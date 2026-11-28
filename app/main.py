@@ -102,6 +102,7 @@ def leaks(
     discount_max: float | None = None,
     status: str | None = None,
     search: str | None = None,
+    event_type: str | None = None,
 ):
     return _safe_call(
         engine.leaks_payload,
@@ -116,6 +117,7 @@ def leaks(
         discount_max,
         status,
         search,
+        event_type,
     )
 
 
@@ -217,6 +219,7 @@ def save_scenario(payload: dict = Body(...)):
             defaults = None
     scenario = {
         "user": payload.get("user") or "کاربر تحلیلگر",
+        "sale_mode": result.get("sale_mode", "discount"),
         "product": {
             "sku": (defaults or {}).get("sku", inputs.get("sku")),
             "product_name": (defaults or {}).get("product_name", inputs.get("product_name", "")),
@@ -224,8 +227,10 @@ def save_scenario(payload: dict = Body(...)):
             "emoji": (defaults or {}).get("emoji", inputs.get("emoji")),
         },
         "inputs": result["inputs"],
-        "recommended_discount": result["recommended_discount"],
+        "recommended_discount": result.get("recommended_discount", 0.0),
+        "recommended_plan": result.get("recommended_plan"),
         "recommended": result["recommended"],
+        "selected": result.get("selected"),
         "traditional": result["traditional"],
         "no_discount": result["no_discount"],
         "stock_alert": result["stock_alert"],
@@ -326,6 +331,8 @@ def data_preview(limit: int = 50):
             "selling_price": int(row["Selling_Price"]),
             "unit_cost": int(row["Unit_Cost"]),
             "discount": float(row["Discount"]),
+            "payment_type": str(row.get("Payment_Type") or "cash"),
+            "installment_months": int(row.get("Installment_Months") or 0),
             "inventory": int(row["Inventory"]),
             "stockout": int(row.get("Stockout_Flag") or 0),
         })

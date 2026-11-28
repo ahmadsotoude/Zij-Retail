@@ -6,9 +6,9 @@
   <title>زیج ریتیل | اثبات سود افزایشی واقعی تخفیف‌ها</title>
   <meta name="description" content="زیج ریتیل، موتور بومی بهینه‌سازی تخفیف و سودآوری برای خرده‌فروشی ایران؛ تعدیل‌شده با تورم، قابل توضیح و مبتنی بر داده فروش.">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/styles.css?v=8">
+  <link rel="stylesheet" href="/static/styles.css?v=10">
   <script src="/static/vendor/chart.umd.js" defer></script>
-  <script src="/static/app.js?v=9" defer></script>
+  <script src="/static/app.js?v=11" defer></script>
 </head>
 <body>
 <div class="shell">
@@ -232,20 +232,20 @@
 
         <div class="panel filters-panel">
           <div class="filters-grid">
-            <label class="field">
-              <span>دسته کالایی</span>
+            <label class="field" data-tip="نمایش تخفیف‌ها و طرح‌های قسطی مربوط به یک گروه کالایی مشخص">
+              <span>دسته کالا <i class="tip-dot" aria-hidden="true">؟</i></span>
               <select id="flt-category"><option value="">همه دسته‌ها</option></select>
             </label>
-            <label class="field">
-              <span>کالا (SKU)</span>
+            <label class="field" data-tip="فیلتر کردن جدول برای بررسی عملکرد یک کالای مشخص">
+              <span>نام کالا <i class="tip-dot" aria-hidden="true">؟</i></span>
               <select id="flt-sku"><option value="">همه کالاها</option></select>
             </label>
-            <label class="field">
-              <span>خوشه فروشگاهی</span>
-              <select id="flt-cluster"><option value="">همه خوشه‌ها</option></select>
+            <label class="field" data-tip="محدود کردن بررسی به شعب یک شهر یا منطقه مشخص">
+              <span>منطقه / شهر <i class="tip-dot" aria-hidden="true">؟</i></span>
+              <select id="flt-cluster"><option value="">همه شهرها</option></select>
             </label>
-            <label class="field">
-              <span>وضعیت</span>
+            <label class="field" data-tip="سبز: سودآور | زرد: ریسک جابه‌جایی خرید | قرمز: زیان‌ده و نشت سود">
+              <span>وضعیت سودآوری <i class="tip-dot" aria-hidden="true">؟</i></span>
               <select id="flt-status">
                 <option value="">همه وضعیت‌ها</option>
                 <option value="GREEN">سودآور</option>
@@ -253,12 +253,20 @@
                 <option value="RED">هدررفت حاشیه سود</option>
               </select>
             </label>
-            <label class="field">
-              <span>حداقل تخفیف (٪)</span>
+            <label class="field" data-tip="تفکیک طرح‌های تخفیف نقدی از فروش‌های قسطی و اعتباری">
+              <span>روش فروش <i class="tip-dot" aria-hidden="true">؟</i></span>
+              <select id="flt-event-type">
+                <option value="">همه روش‌ها</option>
+                <option value="discount">تخفیف نقدی</option>
+                <option value="installment">فروش قسطی</option>
+              </select>
+            </label>
+            <label class="field" data-tip="نمایش طرح‌هایی که درصد تخفیف آن‌ها بیشتر یا مساوی این عدد باشد">
+              <span>حداقل تخفیف (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
               <input type="number" id="flt-discount-min" min="0" max="100" step="1" placeholder="۰">
             </label>
-            <label class="field">
-              <span>حداکثر تخفیف (٪)</span>
+            <label class="field" data-tip="نمایش طرح‌هایی که درصد تخفیف آن‌ها کمتر یا مساوی این عدد باشد">
+              <span>حداکثر تخفیف (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
               <input type="number" id="flt-discount-max" min="0" max="100" step="1" placeholder="۱۰۰">
             </label>
             <div class="field filter-actions">
@@ -285,9 +293,9 @@
               <thead>
                 <tr>
                   <th data-sort="product_name" class="sortable">کالا</th>
-                  <th data-sort="cluster" class="sortable">خوشه</th>
-                  <th data-sort="discount_pct" class="sortable numeric">تخفیف</th>
-                  <th data-sort="promo_units" class="sortable numeric">فروش دوره تخفیف</th>
+                  <th data-sort="cluster" class="sortable">منطقه / شهر</th>
+                  <th data-sort="discount_pct" class="sortable">طرح / تخفیف</th>
+                  <th data-sort="promo_units" class="sortable numeric">فروش دوره</th>
                   <th data-sort="gross_margin_pct" class="sortable numeric">حاشیه سود</th>
                   <th data-sort="incremental_units" class="sortable numeric">فروش افزایشی</th>
                   <th data-sort="cannibalization_rate" class="sortable numeric">جانشینی</th>
@@ -330,58 +338,125 @@
             <div class="panel-head">
               <div>
                 <h3>پارامترهای ورودی</h3>
-                <p class="muted">امکان ویرایش دستی پارامترهای اصلی</p>
+                <p class="muted">تحلیل تخفیف نقدی و فروش قسطی</p>
               </div>
             </div>
+            <div class="segmented sim-mode-switch" id="sim-mode-toggle" role="tablist" aria-label="حالت فروش">
+              <button type="button" data-mode="discount" class="is-active">تخفیف نقدی</button>
+              <button type="button" data-mode="installment">فروش قسطی (BNPL / اقساطی)</button>
+            </div>
             <form id="sim-form" class="form-grid">
-              <label class="field span-2">
-                <span>کالا / SKU</span>
+              <label class="field span-2" data-tip="کالایی که می‌خواهید تخفیف یا فروش قسطی را روی آن شبیه‌سازی کنید">
+                <span>نام کالا <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <select id="sim-sku" required></select>
               </label>
               <label class="field">
-                <span>دسته کالایی</span>
+                <span>دسته کالا</span>
                 <input type="text" id="sim-category" readonly>
               </label>
-              <label class="field">
-                <span>خوشه فروشگاهی</span>
+              <label class="field" data-tip="منطقه یا خوشه شعبه‌ای که قیمت، موجودی و فروش پایه از آن خوانده می‌شود">
+                <span>منطقه / شهر <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <select id="sim-cluster"></select>
               </label>
-              <label class="field">
-                <span>قیمت فروش فعلی (ریال)</span>
+              <label class="field" data-tip="قیمت عادی فروش کالا بدون تخفیف به ریال">
+                <span>قیمت فروش (ریال) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-price" min="0" step="1000" required>
               </label>
-              <label class="field">
-                <span>بهای تمام‌شده واحد (ریال)</span>
+              <label class="field" data-tip="قیمت خرید یا بهای تمام‌شده هر واحد کالا به ریال">
+                <span>قیمت تمام‌شده (ریال) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-cost" min="0" step="1000" required>
               </label>
-              <label class="field">
-                <span>موجودی انبار (واحد)</span>
+              <label class="field" data-tip="تعداد موجودی فعلی انبار که سقف فروش را محدود می‌کند">
+                <span>موجودی انبار (واحد) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-inventory" min="0" step="1" required>
               </label>
-              <label class="field">
-                <span>درصد تخفیف سنتی (٪)</span>
+              <label class="field" data-tip="درصد تخفیف همیشگی یا رقیب برای مقایسه با پیشنهاد بهینه زیج">
+                <span id="sim-discount-label">تخفیف سنتی (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-discount" min="0" max="80" step="0.5" required>
               </label>
-              <label class="field">
-                <span>کشش قیمتی</span>
+              <label class="field" data-tip="میزان واکنش خریداران به تغییر قیمت واقعی؛ عدد منفی‌تر یعنی حساسیت بیشتر">
+                <span>حساسیت به قیمت <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-elasticity" min="-12" max="-0.1" step="0.01" required>
               </label>
-              <label class="field">
-                <span>نرخ تورم سالانه (٪)</span>
+              <label class="field" data-tip="نرخ تورم سالانه برای محاسبه افت ارزش پول در طول دوره">
+                <span>تورم سالانه (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-inflation" min="0" max="300" step="0.1" required>
               </label>
-              <label class="field">
-                <span>نرخ جانشینی (٪)</span>
+              <label class="field" data-tip="سهمی از خریدهای دوره که به‌جای خرید جدید، فقط خرید هفته آینده مشتری را جلو انداخته است">
+                <span>جلو افتادن خرید (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-cannibalization" min="0" max="100" step="0.5" required>
               </label>
-              <label class="field">
-                <span>مدت تخفیف (روز)</span>
+              <label class="field" data-tip="مدت اجرای تخفیف یا کمپین قسطی به روز">
+                <span>مدت اجرا (روز) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-duration" min="1" max="90" step="1" required>
               </label>
-              <label class="field">
-                <span>تقاضای پایه روزانه (واحد)</span>
+              <label class="field span-2" data-tip="میانگین فروش روزانه کالا در روزهای عادی و بدون طرح یا تخفیف">
+                <span>فروش عادی روزانه (واحد) <i class="tip-dot" aria-hidden="true">؟</i></span>
                 <input type="number" id="sim-baseline" min="0" step="0.1" required>
               </label>
+
+              <div id="sim-installment-fields" class="span-2 inst-section is-hidden">
+                <div class="inst-section-head">
+                  <strong>شرایط فروش قسطی</strong>
+                  <span>تنظیم اقساط، کارمزد و رفتار خریداران (روی هر گزینه بروید تا توضیح آن نمایش داده شود)</span>
+                </div>
+                <div class="form-grid">
+                  <label class="field span-2" data-tip="با انتخاب هر گزینه، شرایط رایج بازار ایران به‌صورت آماده در فیلدهای زیر پر می‌شود">
+                    <span>طرح آماده بازار <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <select id="sim-inst-preset">
+                      <option value="custom">سفارشی (تنظیم دستی)</option>
+                      <option value="bnpl4">۴ قسطه اسنپ‌پی / تارا (بدون سود · ۳٫۵٪ کارمزد)</option>
+                      <option value="store6">۶ قسطه فروشگاه (۳۰٪ پیش‌پرداخت + ۲٫۵٪ سود ماهانه)</option>
+                      <option value="store12">۱۲ قسطه بلندمدت (۲۰٪ پیش‌پرداخت + ۲٫۸٪ سود ماهانه)</option>
+                      <option value="cheque4">۴ ماهه چکی (۲۵٪ پیش‌پرداخت · بدون سود)</option>
+                    </select>
+                  </label>
+                  <label class="field span-2" data-tip="بانکی: سود فقط روی مانده بدهی هر ماه حساب می‌شود | بازاری: سود در تمام ماه‌ها روی کل بدهی اولیه حساب می‌شود">
+                    <span>مدل محاسبه قسط <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <select id="sim-inst-method">
+                      <option value="reducing">بانکی (سود روی مانده بدهی)</option>
+                      <option value="flat">بازاری / چکی (سود روی کل بدهی)</option>
+                    </select>
+                  </label>
+                  <label class="field" data-tip="فروش قسطی طی چند قسط ماهانه تسویه می‌شود (۱ تا ۳۶ ماه)">
+                    <span>تعداد قسط (ماه) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-inst-months" min="1" max="36" step="1" value="6">
+                  </label>
+                  <label class="field" data-tip="درصدی از قیمت کالا که مشتری همان لحظه خرید نقدی پرداخت می‌کند">
+                    <span>پیش‌پرداخت (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-inst-down" min="0" max="95" step="1" value="25">
+                  </label>
+                  <label class="field" data-tip="سود یا کارمزد ماهانه‌ای که مشتری بابت قسطی خریدن می‌پردازد">
+                    <span>سود ماهانه قسط (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-inst-rate" min="0" max="20" step="0.1" value="2.0">
+                  </label>
+                  <label class="field" data-tip="کارمزدی که پلتفرم اعتباری (مثل اسنپ‌پی یا تارا) از مبلغ فروش فروشگاه کم می‌کند">
+                    <span>کارمزد پلتفرم (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-inst-fee" min="0" max="40" step="0.1" value="0">
+                  </label>
+                  <label class="field" data-tip="برآورد درصدی از اقساط که وصول نمی‌شود (در پلتفرم‌های تضمینی معمولاً ۰٪ است)">
+                    <span>احتمال سوخت قسط (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-inst-default" min="0" max="40" step="0.1" value="1.0">
+                  </label>
+                  <label class="field" data-tip="نرخ تأمین مالی یا سود سالانه سرمایه فروشگاه برای تبدیل اقساط آینده به ارزش امروز">
+                    <span>هزینه پول فروشگاه (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-financing-rate" min="0" max="300" step="0.5" value="38">
+                  </label>
+                  <label class="field" data-tip="تخمین افزایش فروش به خاطر قسطی شدن؛ یعنی چند درصد خریدار جدید اضافه می‌شود">
+                    <span>رشد فروش با قسطی (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-inst-lift" min="0" max="200" step="1" value="20">
+                  </label>
+                  <label class="field" data-tip="چند درصد از مشتریان نقدیِ همیشگی، با آمدن طرح قسطی به جای نقد، قسطی می‌خرند">
+                    <span>تبدیل نقدی به قسطی (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-cash-cann" min="0" max="100" step="1" value="35">
+                  </label>
+                  <label class="field span-2" data-tip="اگر هم‌زمان با فروش قسطی روی قیمت کالا تخفیف هم می‌دهید وارد کنید (در حالت عادی ۰٪)">
+                    <span>تخفیف روی قیمت قسطی (٪) <i class="tip-dot" aria-hidden="true">؟</i></span>
+                    <input type="number" id="sim-inst-discount" min="0" max="80" step="0.5" value="0">
+                  </label>
+                </div>
+              </div>
+
               <div class="span-2 hint-box" id="sim-source-note">
                 پارامترها از تاریخچه فروش همان کالا و خوشه استخراج می‌شوند.
               </div>
@@ -405,18 +480,29 @@
                 <p id="sim-rec-subtitle">موتور محاسباتی در حال اجرای سناریوها است.</p>
               </div>
               <div class="rec-number">
-                <span>درصد تخفیف بهینه</span>
+                <span id="sim-rec-metric-label">درصد تخفیف بهینه</span>
                 <strong id="sim-rec-discount">—</strong>
               </div>
+            </div>
+
+            <div class="panel is-hidden" id="sim-inst-breakdown-panel">
+              <div class="panel-head">
+                <div>
+                  <h3>آناتومی مالی فروش قسطی (به‌ازای هر واحد کالا)</h3>
+                  <p class="muted" id="sim-inst-breakdown-sub">تفکیک پیش‌پرداخت، قسط ماهانه، هزینه تأمین مالی و نقطه سر‌به‌سر</p>
+                </div>
+                <span class="badge badge-soft" id="sim-inst-breakeven-badge">—</span>
+              </div>
+              <div class="detail-metrics" id="sim-inst-breakdown-grid"></div>
             </div>
 
             <div class="panel">
               <div class="panel-head">
                 <div>
-                  <h3>نمودار بهینه‌سازی سود</h3>
-                  <p class="muted">اثر درصد تخفیف بر سود افزایشی خالص</p>
+                  <h3 id="sim-curve-title">نمودار بهینه‌سازی سود</h3>
+                  <p class="muted" id="sim-curve-subtitle">اثر درصد تخفیف بر سود افزایشی خالص</p>
                 </div>
-                <div class="chart-legend-inline">
+                <div class="chart-legend-inline" id="sim-curve-legend">
                   <span><i class="line-dot navy"></i>سود افزایشی خالص</span>
                   <span><i class="line-dot teal"></i>تعدیل‌شده با تورم</span>
                   <span><i class="line-dot amber"></i>نقطه پیشنهادی</span>
@@ -434,7 +520,7 @@
                 <div class="panel-head">
                   <div>
                     <h3>مقایسه سناریوها</h3>
-                    <p class="muted">بدون تخفیف · تخفیف سنتی · پیشنهاد زیج</p>
+                    <p class="muted" id="sim-comparison-sub">بدون تخفیف · تخفیف سنتی · پیشنهاد زیج</p>
                   </div>
                   <span class="badge badge-soft" id="sim-inflation-note">—</span>
                 </div>
@@ -556,7 +642,7 @@
             <table class="table" id="report-events">
               <thead>
                 <tr>
-                  <th>کالا</th><th>خوشه</th><th>دوره</th><th class="numeric">تخفیف</th>
+                  <th>کالا</th><th>منطقه / شهر</th><th>دوره</th><th>طرح / تخفیف</th>
                   <th class="numeric">فروش دوره</th><th class="numeric">اثر سود خالص</th><th>وضعیت</th>
                 </tr>
               </thead>
@@ -674,7 +760,7 @@
           <div class="table-wrap">
             <table class="table slim" id="preview-table">
               <thead>
-                <tr><th>تاریخ</th><th>شعبه</th><th>خوشه</th><th>کالا</th><th>دسته</th><th class="numeric">تعداد</th><th class="numeric">قیمت فروش</th><th class="numeric">تخفیف</th><th class="numeric">موجودی</th></tr>
+                <tr><th>تاریخ</th><th>شعبه</th><th>منطقه</th><th>کالا</th><th>دسته</th><th class="numeric">تعداد</th><th class="numeric">قیمت فروش</th><th>طرح / تخفیف</th><th class="numeric">موجودی</th></tr>
               </thead>
               <tbody><tr><td colspan="9" class="empty">در حال بارگذاری…</td></tr></tbody>
             </table>

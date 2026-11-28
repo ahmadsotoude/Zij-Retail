@@ -30,17 +30,27 @@ const METHOD_TITLES = {
   revenue: "درآمد",
   gross_profit: "سود ناخالص",
   discount_cost: "هزینه تخفیف",
+  installment_pmt: "محاسبه قسط بازار ایران",
+  installment_pv: "ارزش حال فروش قسطی",
+  installment_cannibalization: "مهاجرت نقدی به قسطی",
   baseline: "فروش مبنا و فروش افزایشی",
   cannibalization: "جانشینی (Cannibalization)",
   net_profit_impact: "اثر سود خالص",
   inflation: "تعدیل تورم",
   elasticity: "کشش قیمتی",
-  simulator: "شبیه‌ساز پروموشن",
+  simulator: "شبیه‌ساز پروموشن و قسطی",
   inflation_adjusted_profit: "سود تعدیل‌شده با تورم",
-  status: "قواعد وضعیت تخفیف",
+  status: "قواعد وضعیت طرح",
   traceability: "ردیابی تحلیل",
   causality: "محدودیت علیت",
   currency: "واحد پول",
+};
+
+const INSTALLMENT_PRESETS = {
+  bnpl4: { months: 4, down: 0, rate: 0, fee: 3.5, defaultRate: 0, method: "reducing" },
+  store6: { months: 6, down: 30, rate: 2.5, fee: 0, defaultRate: 1.0, method: "reducing" },
+  store12: { months: 12, down: 20, rate: 2.8, fee: 0, defaultRate: 1.5, method: "reducing" },
+  cheque4: { months: 4, down: 25, rate: 0, fee: 0, defaultRate: 2.0, method: "reducing" },
 };
 
 const state = {
@@ -57,6 +67,7 @@ const state = {
   detail: null,
   simDefaults: null,
   simResult: null,
+  simMode: "discount",
   simBusy: false,
   inflationRows: [],
   uploadToken: null,
@@ -142,6 +153,14 @@ function escapeHtml(value) {
 function statusBadge(status) {
   const meta = STATUS_META[status] || { label: status || "—", className: "" };
   return `<span class="badge ${meta.className}">${meta.label}</span>`;
+}
+
+function fmtPlanBadge(row) {
+  if (row && row.event_type === "installment") {
+    const months = nfa(row.installment_months || 0);
+    return `<span class="badge mode-inst">قسطی ${months} ماهه</span>`;
+  }
+  return `<span class="badge mode-cash">${fmtPct(row ? row.discount_pct : 0)} تخفیف</span>`;
 }
 
 function qualityTag(quality) {
@@ -622,9 +641,9 @@ async function loadOverview() {
 
   renderKpis("#ov-kpis", [
     {
-      label: "مجموع تخفیف ارائه‌شده",
-      value: fmtRial(k.total_discount),
-      hint: `${nfa(k.total_events)} تخفیف تحلیل‌شده`,
+      label: "مجموع هزینه تخفیف و قسطی",
+      value: fmtRial(k.total_promo_cost !== undefined ? k.total_promo_cost : k.total_discount),
+      hint: k.installment_events ? `${nfa(k.total_events)} طرح (${nfa(k.installment_events)} قسطی)` : `${nfa(k.total_events)} تخفیف تحلیل‌شده`,
       tag: "واقعی", tagClass: "actual", icon: "receipt", accent: "accent-navy",
     },
     {
@@ -741,7 +760,7 @@ async function loadOverview() {
     ? top.map((row) => `
       <tr data-leak-id="${row.id}" class="clickable">
         <td><div class="product-cell"><span class="product-emoji" aria-hidden="true">${escapeHtml(row.emoji || "🛒")}</span><div class="product-copy"><strong>${escapeHtml(row.product_name)}</strong><span>${escapeHtml(row.cluster)} · ${escapeHtml(row.start_label)}</span></div></div></td>
-        <td>${fmtPct(row.discount_pct)}</td>
+        <td>${fmtPlanBadge(row)}</td>
         <td class="${row.net_profit_impact < 0 ? "neg" : "pos"}">${fmtRial(row.net_profit_impact)}</td>
         <td>${statusBadge(row.status)}</td>
       </tr>`).join("")
@@ -761,6 +780,7 @@ function readLeakFilters() {
     sku: $("#flt-sku").value,
     cluster: $("#flt-cluster").value,
     status: $("#flt-status").value,
+    event_type: $("#flt-event-type").value,
     discount_min: $("#flt-discount-min").value,
     discount_max: $("#flt-discount-max").value,
   };
@@ -777,9 +797,9 @@ async function loadLeaks() {
 
   renderKpis("#leaks-kpis", [
     {
-      label: "مجموع مبلغ تخفیف",
-      value: fmtRial(k.total_discount),
-      hint: `${nfa(data.count)} ردیف در فیلتر جاری`,
+      label: "مجموع هزینه تخفیف و اقساط",
+      value: fmtRial(k.total_promo_cost !== undefined ? k.total_promo_cost : k.total_discount),
+      hint: k.installment_events ? `${nfa(data.count)} طرح (${nfa(k.installment_events)} قسطی)` : `${nfa(data.count)} ردیف در فیلتر جاری`,
       tag: "واقعی", icon: "receipt", accent: "accent-navy",
     },
     {
@@ -818,6 +838,11 @@ function sortLeaks(rows) {
       const order = { GREEN: 1, YELLOW: 2, RED: 3 };
       return dir * ((order[a.status] || 9) - (order[b.status] || 9));
     }
+    if (key === "discount_pct") {
+      const va = a.event_type === "installment" ? 100 + (Number(a.installment_months) || 0) : (Number(a.discount_pct) || 0);
+      const vb = b.event_type === "installment" ? 100 + (Number(b.installment_months) || 0) : (Number(b.discount_pct) || 0);
+      return dir * (va - vb);
+    }
     if (key === "product_name" || key === "cluster") {
       return dir * String(a[key] || "").localeCompare(String(b[key] || ""), "fa");
     }
@@ -835,7 +860,7 @@ function renderLeaksTable() {
         <tr data-leak-id="${row.id}">
           <td><div class="product-cell"><span class="product-emoji" aria-hidden="true">${escapeHtml(row.emoji || "🛒")}</span><div class="product-copy"><strong>${escapeHtml(row.product_name)}</strong><span>${escapeHtml(row.sku)} · ${escapeHtml(row.category)} · ${escapeHtml(row.start_label)}</span></div></div></td>
           <td>${escapeHtml(row.cluster)}</td>
-          <td class="numeric">${fmtPct(row.discount_pct)}</td>
+          <td>${fmtPlanBadge(row)}</td>
           <td class="numeric">${nfa(row.promo_units)}</td>
           <td class="numeric">${fmtPct(row.gross_margin_pct)}</td>
           <td class="numeric">${nfa(row.incremental_units)}</td>
@@ -858,7 +883,7 @@ function renderLeaksTable() {
 }
 
 function bindLeakControls() {
-  ["#flt-category", "#flt-sku", "#flt-cluster", "#flt-status", "#flt-discount-min", "#flt-discount-max"].forEach((selector) => {
+  ["#flt-category", "#flt-sku", "#flt-cluster", "#flt-status", "#flt-event-type", "#flt-discount-min", "#flt-discount-max"].forEach((selector) => {
     $(selector).addEventListener("change", () => loadLeaks().catch(handleError));
   });
   $("#flt-reset").addEventListener("click", () => {
@@ -866,6 +891,7 @@ function bindLeakControls() {
     $("#flt-sku").value = "";
     $("#flt-cluster").value = "";
     $("#flt-status").value = "";
+    $("#flt-event-type").value = "";
     $("#flt-discount-min").value = "";
     $("#flt-discount-max").value = "";
     loadLeaks().catch(handleError);
@@ -916,26 +942,40 @@ function renderDetail(detail) {
 
   const series = detail.series || [];
   const promoIndexes = series.map((point, index) => (point.phase === "promo" ? index : null)).filter((v) => v !== null);
+  const isInst = detail.event_type === "installment";
 
   $("#modal-body").innerHTML = `
     <div class="detail-metrics">
-      <div class="detail-metric"><span>درصد تخفیف</span><strong>${fmtPct(detail.discount_pct)}</strong></div>
-      <div class="detail-metric"><span>فروش دوره تخفیف</span><strong>${fmtUnits(detail.promo_units)}</strong></div>
+      <div class="detail-metric"><span>${isInst ? "طرح قسطی" : "درصد تخفیف"}</span><strong>${isInst ? `${nfa(detail.installment_months)} قسط (${fmtPct(detail.down_payment_pct)} پیش)` : fmtPct(detail.discount_pct)}</strong></div>
+      <div class="detail-metric"><span>فروش دوره</span><strong>${fmtUnits(detail.promo_units)}</strong></div>
       <div class="detail-metric"><span>فروش افزایشی برآوردی</span><strong>${fmtUnits(detail.incremental_units)}</strong></div>
       <div class="detail-metric"><span>نرخ جانشینی</span><strong>${fmtPctFraction(detail.cannibalization_rate)}</strong></div>
       <div class="detail-metric"><span>اثر سود خالص</span><strong class="${detail.net_profit_impact < 0 ? "neg" : "pos"}">${fmtRial(detail.net_profit_impact)}</strong></div>
-      <div class="detail-metric"><span>حاشیه سود دوره</span><strong>${fmtPct(detail.gross_margin_pct)}</strong></div>
-      <div class="detail-metric"><span>هزینه تخفیف</span><strong>${fmtRial(detail.discount_cost)}</strong></div>
+      <div class="detail-metric"><span>${isInst ? "سود ظاهری (اسمی)" : "حاشیه سود دوره"}</span><strong>${isInst ? fmtRial(detail.nominal_gross_profit) : fmtPct(detail.gross_margin_pct)}</strong></div>
+      <div class="detail-metric"><span>${isInst ? "هزینه تأمین مالی و کارمزد" : "هزینه تخفیف"}</span><strong>${fmtRial(isInst ? detail.installment_cost : detail.discount_cost)}</strong></div>
       <div class="detail-metric"><span>کیفیت داده</span><strong>${qualityTag(detail.data_quality)}</strong></div>
     </div>
 
+    ${isInst ? `
+    <div class="detail-block" style="border-top:0;padding-top:0;margin-bottom:12px">
+      <strong>جزئیات ساختار قسطی ثبت‌شده</strong>
+      <div class="trace-list">
+        <div><span>روش محاسبه قسط</span><strong>${escapeHtml(detail.installment_method_label || "متناقص بانکی")}</strong></div>
+        <div><span>نرخ سود ماهانه مشتری</span><strong>${fmtPct(detail.installment_rate_pct, 2)}</strong></div>
+        <div><span>کارمزد پلتفرم / درگاه</span><strong>${fmtPct(detail.platform_fee_pct, 2)} (${fmtRial(detail.platform_fee_cost)})</strong></div>
+        <div><span>هزینه زمانی پول (تأمین مالی)</span><strong>${fmtRial(detail.financing_cost)}</strong></div>
+        <div><span>سود ناخالص واقعی (ارزش حال)</span><strong>${fmtRial(detail.promo_gross_profit)}</strong></div>
+        <div><span>شکاف سود ظاهری و واقعی</span><strong class="neg">${fmtRial(detail.nominal_vs_pv_gap)}</strong></div>
+      </div>
+    </div>` : ""}
+
     <div class="detail-charts">
       <div class="detail-chart">
-        <h4>فروش قبل، حین و بعد از تخفیف</h4>
+        <h4>فروش قبل، حین و بعد از ${isInst ? "طرح قسطی" : "تخفیف"}</h4>
         <div class="chart-wrap"><canvas id="detail-units"></canvas></div>
       </div>
       <div class="detail-chart">
-        <h4>سود ناخالص روزانه</h4>
+        <h4>سود ناخالص اقتصادی روزانه</h4>
         <div class="chart-wrap"><canvas id="detail-profit"></canvas></div>
       </div>
     </div>
@@ -954,7 +994,7 @@ function renderDetail(detail) {
       <div class="trace-list">
         <div><span>روش مبنای فروش</span><strong style="font-weight:500;font-size:10.5px;line-height:1.7">${escapeHtml(detail.trace.baseline_method)}</strong></div>
         <div><span>روزهای مبنای محاسبه</span><strong>${nfa(detail.trace.baseline_days)} روز</strong></div>
-        <div><span>پنجره پس از تخفیف</span><strong>${nfa(detail.trace.post_days)} روز</strong></div>
+        <div><span>پنجره پس از طرح</span><strong>${nfa(detail.trace.post_days)} روز</strong></div>
         <div><span>رکوردهای منبع</span><strong>${nfa(detail.trace.source_rows)}</strong></div>
         <div><span>تغییر قیمت واقعی</span><strong>${fmtPct(detail.real_price_change_pct)}</strong></div>
         <div><span>تغییر مقدار فروش</span><strong>${fmtPct(detail.qty_change_pct)}</strong></div>
@@ -964,7 +1004,7 @@ function renderDetail(detail) {
       </div>
     </div>
     <div class="detail-actions">
-      <button class="btn btn-primary" id="detail-simulate">شبیه‌سازی تخفیف این کالا</button>
+      <button class="btn btn-primary" id="detail-simulate">${isInst ? "شبیه‌سازی فروش قسطی این کالا" : "شبیه‌سازی تخفیف این کالا"}</button>
       <button class="btn btn-secondary" id="detail-close-2">بستن</button>
     </div>`;
 
@@ -1024,10 +1064,21 @@ function renderDetail(detail) {
   $("#detail-simulate").addEventListener("click", async () => {
     closeDetail();
     location.hash = "simulator";
+    setSimMode(isInst ? "installment" : "discount");
     await ensureSimulator(true);
     $("#sim-sku").value = detail.sku;
     if (state.meta.clusters.includes(detail.cluster)) $("#sim-cluster").value = detail.cluster;
-    await loadSimDefaults(true);
+    await loadSimDefaults(false);
+    if (isInst) {
+      $("#sim-inst-preset").value = "custom";
+      $("#sim-inst-method").value = detail.installment_method || "reducing";
+      $("#sim-inst-months").value = detail.installment_months || 6;
+      $("#sim-inst-down").value = detail.down_payment_pct ?? 25;
+      $("#sim-inst-rate").value = detail.installment_rate_pct ?? 2.0;
+      $("#sim-inst-fee").value = detail.platform_fee_pct ?? 0;
+      $("#sim-inst-default").value = detail.default_rate_pct ?? 1.0;
+    }
+    await runSimulation();
   });
   $("#detail-close-2").addEventListener("click", closeDetail);
 }
@@ -1035,6 +1086,35 @@ function renderDetail(detail) {
 /* ------------------------------------------------------------------ */
 /*  Simulator                                                           */
 /* ------------------------------------------------------------------ */
+
+function setSimMode(mode) {
+  state.simMode = mode === "installment" ? "installment" : "discount";
+  const toggle = $("#sim-mode-toggle");
+  if (toggle) {
+    toggle.querySelectorAll("button[data-mode]").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.mode === state.simMode);
+    });
+  }
+  const instBox = $("#sim-installment-fields");
+  if (instBox) instBox.classList.toggle("is-hidden", state.simMode !== "installment");
+  const discLabel = $("#sim-discount-label");
+  if (discLabel) {
+    discLabel.innerHTML = state.simMode === "installment"
+      ? `تخفیف نقدی رقیب (٪) <i class="tip-dot" aria-hidden="true">؟</i>`
+      : `تخفیف سنتی (٪) <i class="tip-dot" aria-hidden="true">؟</i>`;
+  }
+}
+
+function applyInstallmentPreset(key) {
+  const preset = INSTALLMENT_PRESETS[key];
+  if (!preset) return;
+  $("#sim-inst-months").value = preset.months;
+  $("#sim-inst-down").value = preset.down;
+  $("#sim-inst-rate").value = preset.rate;
+  $("#sim-inst-fee").value = preset.fee;
+  $("#sim-inst-default").value = preset.defaultRate;
+  $("#sim-inst-method").value = preset.method;
+}
 
 function bindSimulatorControls() {
   $("#sim-form").addEventListener("submit", (event) => {
@@ -1045,6 +1125,28 @@ function bindSimulatorControls() {
     event.preventDefault();
     runSimulation();
   }));
+  const modeToggle = $("#sim-mode-toggle");
+  if (modeToggle) {
+    modeToggle.addEventListener("click", (event) => {
+      const btn = event.target.closest("button[data-mode]");
+      if (!btn || btn.dataset.mode === state.simMode) return;
+      setSimMode(btn.dataset.mode);
+      runSimulation();
+    });
+  }
+  const presetSelect = $("#sim-inst-preset");
+  if (presetSelect) {
+    presetSelect.addEventListener("change", () => {
+      if (presetSelect.value !== "custom") {
+        applyInstallmentPreset(presetSelect.value);
+        runSimulation();
+      }
+    });
+  }
+  ["#sim-inst-months", "#sim-inst-down", "#sim-inst-rate", "#sim-inst-fee", "#sim-inst-default", "#sim-inst-method"].forEach((sel) => {
+    const el = $(sel);
+    if (el) el.addEventListener("change", () => { $("#sim-inst-preset").value = "custom"; });
+  });
   $("#sim-sku").addEventListener("change", () => {
     // A new SKU may not stock the previous cluster; reload with its own mode cluster.
     $("#sim-cluster").value = "";
@@ -1085,20 +1187,34 @@ async function loadSimDefaults(autoRun = true) {
   $("#sim-cannibalization").value = defaults.cannibalization_rate;
   $("#sim-duration").value = defaults.duration_days;
   $("#sim-baseline").value = defaults.baseline_daily_units;
+  if ($("#sim-financing-rate")) $("#sim-financing-rate").value = defaults.financing_rate ?? 38;
+  if ($("#sim-inst-months")) $("#sim-inst-months").value = defaults.installment_months ?? 6;
+  if ($("#sim-inst-down")) $("#sim-inst-down").value = defaults.down_payment_pct ?? 25;
+  if ($("#sim-inst-rate")) $("#sim-inst-rate").value = defaults.installment_rate_pct ?? 2.0;
+  if ($("#sim-inst-fee")) $("#sim-inst-fee").value = defaults.platform_fee_pct ?? 0;
+  if ($("#sim-inst-default")) $("#sim-inst-default").value = defaults.default_rate_pct ?? 1.0;
+  if ($("#sim-inst-method")) $("#sim-inst-method").value = defaults.installment_method || "reducing";
+  if ($("#sim-inst-lift")) $("#sim-inst-lift").value = defaults.installment_lift_pct ?? 20;
+  if ($("#sim-cash-cann")) $("#sim-cash-cann").value = defaults.cash_cannibalization_rate ?? 35;
+  if ($("#sim-inst-discount")) $("#sim-inst-discount").value = 0;
+  if ($("#sim-inst-preset")) $("#sim-inst-preset").value = "custom";
   if (defaults.cluster && state.meta.clusters.includes(defaults.cluster)) {
     $("#sim-cluster").value = defaults.cluster;
   }
   const observations = defaults.elasticity_observations;
-  $("#sim-source-note").innerHTML = `تقاضای پایه از <strong>${nfa(defaults.baseline_sample_days)}</strong> روز تاریخچه (بدون روزهای تخفیف) برآورد شده است. کشش قیمتی: <strong>${nfa(defaults.elasticity, 2)}</strong> · منبع: ${escapeHtml(defaults.elasticity_source || "—")}${observations ? ` (${nfa(observations)} مشاهده)` : ""}.`;
+  $("#sim-source-note").innerHTML = `تقاضای پایه از <strong>${nfa(defaults.baseline_sample_days)}</strong> روز تاریخچه (بدون روزهای پروموشن) برآورد شده است. کشش قیمتی: <strong>${nfa(defaults.elasticity, 2)}</strong> · منبع: ${escapeHtml(defaults.elasticity_source || "—")}${observations ? ` (${nfa(observations)} مشاهده)` : ""}.${defaults.has_installment_history ? " سابقه فروش قسطی این کالا بارگذاری شد." : ""}`;
   if (autoRun) await runSimulation();
 }
 
 function simPayload() {
-  const value = (id) => {
-    const parsed = parseFloat($(id).value);
-    return Number.isFinite(parsed) ? parsed : 0;
+  const value = (id, fallback = 0) => {
+    const el = $(id);
+    if (!el) return fallback;
+    const parsed = parseFloat(el.value);
+    return Number.isFinite(parsed) ? parsed : fallback;
   };
   return {
+    sale_mode: state.simMode || "discount",
     sku: $("#sim-sku").value,
     cluster: $("#sim-cluster").value || null,
     product_name: state.simDefaults ? state.simDefaults.product_name : "",
@@ -1109,8 +1225,18 @@ function simPayload() {
     elasticity: value("#sim-elasticity"),
     inflation_rate: value("#sim-inflation"),
     cannibalization_rate: value("#sim-cannibalization"),
-    duration_days: Math.round(value("#sim-duration")),
+    duration_days: Math.round(value("#sim-duration", 14)),
     baseline_daily_units: value("#sim-baseline"),
+    installment_months: Math.round(value("#sim-inst-months", 6)),
+    down_payment_pct: value("#sim-inst-down", 25),
+    installment_rate_pct: value("#sim-inst-rate", 2),
+    platform_fee_pct: value("#sim-inst-fee", 0),
+    default_rate_pct: value("#sim-inst-default", 1),
+    financing_rate: value("#sim-financing-rate", 38),
+    installment_lift_pct: value("#sim-inst-lift", 20),
+    cash_cannibalization_rate: value("#sim-cash-cann", 35),
+    installment_discount_pct: value("#sim-inst-discount", 0),
+    installment_method: $("#sim-inst-method") ? $("#sim-inst-method").value : "reducing",
   };
 }
 
@@ -1141,134 +1267,299 @@ async function runSimulation() {
 }
 
 function renderSimulation(result) {
+  const isInst = result.sale_mode === "installment";
   const rec = result.recommended;
   const traditional = result.traditional;
   const noDiscount = result.no_discount;
-  const recDiscount = Number(result.recommended_discount);
+  const selected = result.selected || rec;
   const product = result.product || {};
-  const uplift = rec.net_incremental_profit - traditional.net_incremental_profit;
 
-  const recLabel = fmtPct(recDiscount, recDiscount % 1 === 0 ? 0 : 1);
-  $("#sim-rec-discount").textContent = recLabel;
-  $("#sim-rec-product").innerHTML = `<span class="rec-emoji" aria-hidden="true">${escapeHtml(product.emoji || state.simDefaults?.emoji || "🛒")}</span><span>${escapeHtml(product.product_name || "")}</span><em>${escapeHtml(product.sku || "")}${product.cluster ? ` · ${escapeHtml(product.cluster)}` : ""}</em>`;
-  $("#sim-rec-title").textContent = recDiscount > 0
-    ? `تخفیف ${recLabel} با سود افزایشی خالص ${fmtRial(rec.net_incremental_profit)}`
-    : "حفظ قیمت فعلی؛ تخفیف پیشنهادی صفر است";
-  $("#sim-rec-subtitle").textContent = `دوره ${nfa(result.inputs.duration_days)} روزه · اثر تورم دوره ${fmtPct(result.inflation_period_pct, 2)}${recDiscount === 0 ? " · در این شرایط، کمترین تخفیف بیشترین سود خالص را دارد." : ""}`;
-  $("#sim-inflation-note").textContent = `تورم دوره: ${fmtPct(result.inflation_period_pct, 2)}`;
+  if (isInst) {
+    const plan = result.recommended_plan || {};
+    const uplift = rec.net_incremental_profit - selected.net_incremental_profit;
+    const recMonths = Number(plan.months || 0);
+    $("#sim-rec-metric-label").textContent = "ساختار قسطی بهینه";
+    $("#sim-rec-discount").textContent = recMonths > 0 ? `${nfa(recMonths)} قسط` : "فروش نقدی";
+    $("#sim-rec-product").innerHTML = `<span class="rec-emoji" aria-hidden="true">${escapeHtml(product.emoji || state.simDefaults?.emoji || "🛒")}</span><span>${escapeHtml(product.product_name || "")}</span><em>${escapeHtml(product.sku || "")}${product.cluster ? ` · ${escapeHtml(product.cluster)}` : ""}</em>`;
+    $("#sim-rec-title").textContent = plan.use_cash_instead
+      ? "فروش قسطی روی این کالا زیان‌ده است؛ فروش نقدی توصیه می‌شود"
+      : `${plan.label} با سود افزایشی خالص ${fmtRial(rec.net_incremental_profit)}`;
+    $("#sim-rec-subtitle").textContent = `دوره ${nfa(result.inputs.duration_days)} روزه · هزینه سرمایه سالانه ${fmtPct(result.inputs.financing_rate)} · سود ظاهری اسمی ${fmtRial(rec.nominal_net_incremental_profit)}`;
+    $("#sim-inflation-note").textContent = `تورم دوره: ${fmtPct(result.inflation_period_pct, 2)}`;
 
-  const curve = result.curve || [];
-  const recIndex = curve.findIndex((point) => Number(point.discount_pct) === recDiscount);
-  makeChart("sim-curve", {
-    type: "line",
-    data: {
-      labels: curve.map((point) => nfa(point.discount_pct, 0)),
-      datasets: [
-        {
-          label: "سود افزایشی خالص", data: curve.map((point) => point.net_incremental_profit),
-          borderColor: "#1d3b5c", backgroundColor: "rgba(29,59,92,.07)",
-          borderWidth: 2.2, tension: 0.25, fill: true, pointRadius: 0, pointHoverRadius: 4,
-        },
-        {
-          label: "تعدیل‌شده با تورم", data: curve.map((point) => point.real_net_incremental_profit),
-          borderColor: "#0d6f73", borderDash: [5, 4], borderWidth: 1.6,
-          tension: 0.25, pointRadius: 0, pointHoverRadius: 4,
-        },
-      ],
-    },
-    options: {
-      plugins: {
-        legend: { display: true, position: "top", align: "start", labels: { usePointStyle: true, boxWidth: 8 } },
-        recMarker: { index: recIndex >= 0 ? recIndex : null, label: "نقطه بهینه" },
-        tooltip: {
-          title: (items) => `تخفیف ${items[0].label}٪`,
-          callbacks: {
-            label: (ctx) => `${ctx.dataset.label}: ${fmtRial(ctx.parsed.y)}`,
-            afterBody: (items) => {
-              const point = curve[items[0].dataIndex];
-              return point ? `حجم فروش پیش‌بینی‌شده: ${nfa(point.predicted_volume)} واحد` : "";
+    const instPanel = $("#sim-inst-breakdown-panel");
+    const ue = selected.unit_economics || {};
+    if (instPanel) {
+      instPanel.classList.remove("is-hidden");
+      $("#sim-inst-breakdown-sub").textContent = `طرح انتخابی: ${nfa(selected.installment_months)} قسط (${result.inputs.installment_method === "flat" ? "ساده بازاری" : "متناقص بانکی PMT"})`;
+      $("#sim-inst-breakeven-badge").textContent = `نرخ سود ماهانه سر‌به‌سر: ${fmtPct(ue.breakeven_monthly_rate_pct, 2)}`;
+      $("#sim-inst-breakdown-grid").innerHTML = `
+        <div class="detail-metric"><span>پیش‌پرداخت هر واحد</span><strong>${fmtRial(ue.down_payment)}</strong></div>
+        <div class="detail-metric"><span>مبلغ هر قسط ماهانه</span><strong>${fmtRial(ue.monthly_installment)}</strong></div>
+        <div class="detail-metric"><span>جمع پرداختی مشتری</span><strong>${fmtRial(ue.customer_total_paid)}</strong></div>
+        <div class="detail-metric"><span>کارمزد پلتفرم / درگاه</span><strong>${fmtRial(ue.platform_fee)}</strong></div>
+        <div class="detail-metric"><span>هزینه زمانی پول (تأمین مالی)</span><strong class="neg">${fmtRial(ue.financing_cost)}</strong></div>
+        <div class="detail-metric"><span>ارزش حال خالص دریافتی</span><strong class="pos">${fmtRial(ue.pv_inflow)}</strong></div>
+        <div class="detail-metric"><span>سهم خریداران قسطی از کل فروش</span><strong>${fmtPct(selected.installment_share_pct)} (${fmtUnits(selected.installment_units)})</strong></div>
+        <div class="detail-metric"><span>زیان نکول برآوردی</span><strong>${fmtRial(ue.default_loss)}</strong></div>
+      `;
+    }
+
+    $("#sim-curve-title").textContent = "منحنی سود واقعی در برابر سود ظاهری اقساط";
+    $("#sim-curve-subtitle").textContent = "مقایسه سود افزایشی خالص ارزش‌حال‌شده با سود اسمی روی کاغذ بر حسب تعداد اقساط";
+    $("#sim-curve-legend").innerHTML = `
+      <span><i class="line-dot navy"></i>سود واقعی (ارزش‌حال‌شده)</span>
+      <span><i class="line-dot teal"></i>سود ظاهری (اسمی)</span>
+      <span><i class="line-dot amber"></i>تعداد اقساط بهینه</span>`;
+
+    const curve = result.curve || [];
+    const recIndex = curve.findIndex((point) => Number(point.months) === recMonths);
+    makeChart("sim-curve", {
+      type: "line",
+      data: {
+        labels: curve.map((point) => point.label),
+        datasets: [
+          {
+            label: "سود واقعی (ارزش‌حال‌شده)", data: curve.map((point) => point.net_incremental_profit),
+            borderColor: "#1d3b5c", backgroundColor: "rgba(29,59,92,.07)",
+            borderWidth: 2.2, tension: 0.25, fill: true, pointRadius: 3, pointHoverRadius: 5,
+          },
+          {
+            label: "سود ظاهری (اسمی)", data: curve.map((point) => point.nominal_net_incremental_profit),
+            borderColor: "#0d6f73", borderDash: [5, 4], borderWidth: 1.8,
+            tension: 0.25, pointRadius: 2.5, pointHoverRadius: 4,
+          },
+        ],
+      },
+      options: {
+        plugins: {
+          legend: { display: true, position: "top", align: "start", labels: { usePointStyle: true, boxWidth: 8 } },
+          recMarker: { index: recIndex >= 0 ? recIndex : null, label: "نقطه بهینه" },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${fmtRial(ctx.parsed.y)}`,
+              afterBody: (items) => {
+                const point = curve[items[0].dataIndex];
+                return point ? `حجم فروش: ${nfa(point.predicted_volume)} واحد · هزینه اقساط: ${fmtRial(point.installment_cost)}` : "";
+              },
             },
           },
         },
-      },
-      scales: {
-        x: {
-          grid: { display: false }, border: { display: false },
-          ticks: { callback: (value, index) => `${faDigits(curve[index] ? curve[index].discount_pct : value)}٪`, maxTicksLimit: 13, font: { size: 9 } },
-        },
-        y: {
-          ...AXIS,
-          grid: { color: (ctx) => (ctx.tick.value === 0 ? "#b8b1a5" : "#eae6de") },
-          ticks: { ...AXIS.ticks, callback: (value) => fmtAxis(value) },
+        scales: {
+          x: { grid: { display: false }, border: { display: false }, ticks: { font: { size: 9.5 } } },
+          y: {
+            ...AXIS,
+            grid: { color: (ctx) => (ctx.tick.value === 0 ? "#b8b1a5" : "#eae6de") },
+            ticks: { ...AXIS.ticks, callback: (value) => fmtAxis(value) },
+          },
         },
       },
-    },
-  });
+    });
 
-  renderKpis("#sim-outputs", [
-    {
-      label: "حجم فروش پیش‌بینی‌شده",
-      value: `${nfa(rec.predicted_volume)} <small>واحد</small>`,
-      hint: `پوشش موجودی ${fmtPct(rec.fulfillment_pct)}`,
-      tag: "پیش‌بینی", tagClass: "predicted", icon: "box", accent: "accent-navy",
-    },
-    {
-      label: "درآمد پیش‌بینی‌شده",
-      value: fmtRial(rec.revenue),
-      hint: `قیمت فروش ${fmtRial(result.inputs.price)}`,
-      tag: "پیش‌بینی", tagClass: "predicted", icon: "receipt", accent: "accent-teal",
-    },
-    {
-      label: "سود ناخالص",
-      value: fmtRial(rec.gross_profit),
-      hint: `حاشیه سود ${fmtPct(rec.gross_margin_pct)}`,
-      tag: "پیش‌بینی", tagClass: "predicted", icon: "chart", accent: "accent-green",
-    },
-    {
-      label: "هزینه تخفیف",
-      value: fmtRial(rec.discount_cost),
-      hint: `${fmtUnits(rec.sold_volume)} فروش تخفیف‌دار`,
-      tag: "پیش‌بینی", tagClass: "predicted", icon: "tag", accent: "accent-amber",
-    },
-    {
-      label: "اثر جانشینی",
-      value: fmtRial(rec.cannibalization_impact),
-      hint: `${fmtUnits(rec.cannibalized_units)} با نرخ ${fmtPct(result.inputs.cannibalization_rate)}`,
-      tag: "پیش‌بینی", tagClass: "predicted", icon: "shuffle", accent: "accent-amber",
-    },
-    {
-      label: "سود افزایشی خالص",
-      value: fmtRial(rec.net_incremental_profit),
-      hint: `${uplift >= 0 ? "+" : ""}${fmtRial(uplift)} نسبت به تخفیف سنتی`,
-      tag: "پیش‌بینی", tagClass: "predicted", icon: "recovery", accent: rec.net_incremental_profit >= 0 ? "accent-green" : "accent-red",
-    },
-    {
-      label: "سود خالص تعدیل‌شده با تورم",
-      value: fmtRial(rec.real_net_incremental_profit),
-      hint: `با تورم سالانه ${fmtPct(result.inputs.inflation_rate)}`,
-      tag: "پیش‌بینی", tagClass: "predicted", icon: "coins", accent: "accent-teal",
-    },
-    {
-      label: "تخفیف پیشنهادی",
-      value: fmtPct(recDiscount, recDiscount % 1 === 0 ? 0 : 1),
-      hint: `در مقابل تخفیف سنتی ${fmtPct(result.inputs.discount_pct)}`,
-      tag: "توصیه", tagClass: "actual", icon: "target", accent: "accent-navy",
-    },
-  ]);
+    renderKpis("#sim-outputs", [
+      {
+        label: "حجم فروش طرح بهینه",
+        value: `${nfa(rec.predicted_volume)} <small>واحد</small>`,
+        hint: `پوشش موجودی ${fmtPct(rec.fulfillment_pct)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "box", accent: "accent-navy",
+      },
+      {
+        label: "ارزش حال درآمد (PV)",
+        value: fmtRial(rec.pv_revenue),
+        hint: `دریافتی اسمی ${fmtRial(rec.revenue)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "receipt", accent: "accent-teal",
+      },
+      {
+        label: "سود ناخالص واقعی (PV)",
+        value: fmtRial(rec.gross_profit),
+        hint: `حاشیه سود مؤثر ${fmtPct(rec.gross_margin_pct)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "chart", accent: "accent-green",
+      },
+      {
+        label: "هزینه تأمین مالی و کارمزد",
+        value: fmtRial(rec.installment_cost),
+        hint: `${fmtUnits(rec.installment_units)} فروش قسطی (${fmtPct(rec.installment_share_pct)})`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "tag", accent: "accent-amber",
+      },
+      {
+        label: "اثر جانشینی زمانی",
+        value: fmtRial(rec.cannibalization_impact),
+        hint: `${fmtUnits(rec.cannibalized_units)} با نرخ ${fmtPct(result.inputs.cannibalization_rate)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "shuffle", accent: "accent-amber",
+      },
+      {
+        label: "سود افزایشی خالص واقعی",
+        value: fmtRial(rec.net_incremental_profit),
+        hint: `${uplift >= 0 ? "+" : ""}${fmtRial(uplift)} نسبت به طرح انتخابی`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "recovery", accent: rec.net_incremental_profit >= 0 ? "accent-green" : "accent-red",
+      },
+      {
+        label: "سود ظاهری روی کاغذ (اسمی)",
+        value: fmtRial(rec.nominal_net_incremental_profit),
+        hint: "بدون کسر هزینه زمانی پول",
+        tag: "اسمی", tagClass: "estimated", icon: "coins", accent: "accent-teal",
+      },
+      {
+        label: "طرح پیشنهادی زیج",
+        value: recMonths > 0 ? `${nfa(recMonths)} قسط` : "نقدی",
+        hint: recMonths > 0 ? `پیش ${fmtPct(plan.down_payment_pct, 0)} · سود ${fmtPct(plan.installment_rate_pct, 1)}` : "جلوگیری از نشت سود",
+        tag: "توصیه", tagClass: "actual", icon: "target", accent: "accent-navy",
+      },
+    ]);
 
-  const rows = [
-    ["درصد تخفیف", fmtPct(noDiscount.discount_pct), fmtPct(traditional.discount_pct), fmtPct(rec.discount_pct)],
-    ["حجم فروش پیش‌بینی‌شده", nfa(noDiscount.predicted_volume), nfa(traditional.predicted_volume), nfa(rec.predicted_volume)],
-    ["درآمد", fmtRial(noDiscount.revenue), fmtRial(traditional.revenue), fmtRial(rec.revenue)],
-    ["سود ناخالص", fmtRial(noDiscount.gross_profit), fmtRial(traditional.gross_profit), fmtRial(rec.gross_profit)],
-    ["هزینه تخفیف", fmtRial(noDiscount.discount_cost), fmtRial(traditional.discount_cost), fmtRial(rec.discount_cost)],
-    ["اثر جانشینی", fmtRial(noDiscount.cannibalization_impact), fmtRial(traditional.cannibalization_impact), fmtRial(rec.cannibalization_impact)],
-    ["سود افزایشی خالص", fmtRial(noDiscount.net_incremental_profit), fmtRial(traditional.net_incremental_profit), fmtRial(rec.net_incremental_profit)],
-    ["سود خالص تعدیل‌شده با تورم", fmtRial(noDiscount.real_net_incremental_profit), fmtRial(traditional.real_net_incremental_profit), fmtRial(rec.real_net_incremental_profit)],
-    ["پوشش موجودی", fmtPct(noDiscount.fulfillment_pct), fmtPct(traditional.fulfillment_pct), fmtPct(rec.fulfillment_pct)],
-  ];
-  $("#sim-comparison tbody").innerHTML = rows.map((row) => `
-    <tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td class="rec-col">${row[3]}</td></tr>`).join("");
+    $("#sim-comparison-sub").textContent = "نقدی بدون طرح · تخفیف نقدی سنتی · طرح قسطی انتخابی · پیشنهاد بهینه زیج";
+    $("#sim-comparison thead").innerHTML = "<tr><th>شاخص</th><th>نقدی بدون طرح</th><th>تخفیف نقدی سنتی</th><th>طرح قسطی انتخابی</th><th>پیشنهاد بهینه زیج</th></tr>";
+    const rows = [
+      ["ساختار طرح", "نقدی ۰٪", `تخفیف ${fmtPct(traditional.discount_pct)}`, `${nfa(selected.installment_months)} قسط (${fmtPct(selected.down_payment_pct, 0)} پیش)`, recMonths > 0 ? `${nfa(rec.installment_months)} قسط (${fmtPct(rec.down_payment_pct, 0)} پیش)` : "نقدی ۰٪"],
+      ["حجم فروش پیش‌بینی‌شده", nfa(noDiscount.predicted_volume), nfa(traditional.predicted_volume), nfa(selected.predicted_volume), nfa(rec.predicted_volume)],
+      ["ارزش حال درآمد (PV)", fmtRial(noDiscount.pv_revenue), fmtRial(traditional.pv_revenue), fmtRial(selected.pv_revenue), fmtRial(rec.pv_revenue)],
+      ["سود ناخالص واقعی (PV)", fmtRial(noDiscount.gross_profit), fmtRial(traditional.gross_profit), fmtRial(selected.gross_profit), fmtRial(rec.gross_profit)],
+      ["هزینه تخفیف / اقساط", fmtRial(0), fmtRial(traditional.discount_cost), fmtRial(selected.installment_cost + selected.discount_cost), fmtRial(rec.installment_cost + rec.discount_cost)],
+      ["اثر جانشینی زمانی", fmtRial(noDiscount.cannibalization_impact), fmtRial(traditional.cannibalization_impact), fmtRial(selected.cannibalization_impact), fmtRial(rec.cannibalization_impact)],
+      ["سود افزایشی ظاهری (اسمی)", fmtRial(noDiscount.nominal_net_incremental_profit), fmtRial(traditional.nominal_net_incremental_profit), fmtRial(selected.nominal_net_incremental_profit), fmtRial(rec.nominal_net_incremental_profit)],
+      ["سود افزایشی خالص واقعی (PV)", fmtRial(noDiscount.net_incremental_profit), fmtRial(traditional.net_incremental_profit), fmtRial(selected.net_incremental_profit), fmtRial(rec.net_incremental_profit)],
+      ["پوشش موجودی", fmtPct(noDiscount.fulfillment_pct), fmtPct(traditional.fulfillment_pct), fmtPct(selected.fulfillment_pct), fmtPct(rec.fulfillment_pct)],
+    ];
+    $("#sim-comparison tbody").innerHTML = rows.map((row) => `
+      <tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td>${row[3]}</td><td class="rec-col">${row[4]}</td></tr>`).join("");
+  } else {
+    const instPanel = $("#sim-inst-breakdown-panel");
+    if (instPanel) instPanel.classList.add("is-hidden");
+    const recDiscount = Number(result.recommended_discount);
+    const uplift = rec.net_incremental_profit - traditional.net_incremental_profit;
+    const recLabel = fmtPct(recDiscount, recDiscount % 1 === 0 ? 0 : 1);
+
+    $("#sim-rec-metric-label").textContent = "درصد تخفیف بهینه";
+    $("#sim-rec-discount").textContent = recLabel;
+    $("#sim-rec-product").innerHTML = `<span class="rec-emoji" aria-hidden="true">${escapeHtml(product.emoji || state.simDefaults?.emoji || "🛒")}</span><span>${escapeHtml(product.product_name || "")}</span><em>${escapeHtml(product.sku || "")}${product.cluster ? ` · ${escapeHtml(product.cluster)}` : ""}</em>`;
+    $("#sim-rec-title").textContent = recDiscount > 0
+      ? `تخفیف ${recLabel} با سود افزایشی خالص ${fmtRial(rec.net_incremental_profit)}`
+      : "حفظ قیمت فعلی؛ تخفیف پیشنهادی صفر است";
+    $("#sim-rec-subtitle").textContent = `دوره ${nfa(result.inputs.duration_days)} روزه · اثر تورم دوره ${fmtPct(result.inflation_period_pct, 2)}${recDiscount === 0 ? " · در این شرایط، کمترین تخفیف بیشترین سود خالص را دارد." : ""}`;
+    $("#sim-inflation-note").textContent = `تورم دوره: ${fmtPct(result.inflation_period_pct, 2)}`;
+
+    $("#sim-curve-title").textContent = "نمودار بهینه‌سازی سود";
+    $("#sim-curve-subtitle").textContent = "اثر درصد تخفیف بر سود افزایشی خالص";
+    $("#sim-curve-legend").innerHTML = `
+      <span><i class="line-dot navy"></i>سود افزایشی خالص</span>
+      <span><i class="line-dot teal"></i>تعدیل‌شده با تورم</span>
+      <span><i class="line-dot amber"></i>نقطه پیشنهادی</span>`;
+
+    const curve = result.curve || [];
+    const recIndex = curve.findIndex((point) => Number(point.discount_pct) === recDiscount);
+    makeChart("sim-curve", {
+      type: "line",
+      data: {
+        labels: curve.map((point) => nfa(point.discount_pct, 0)),
+        datasets: [
+          {
+            label: "سود افزایشی خالص", data: curve.map((point) => point.net_incremental_profit),
+            borderColor: "#1d3b5c", backgroundColor: "rgba(29,59,92,.07)",
+            borderWidth: 2.2, tension: 0.25, fill: true, pointRadius: 0, pointHoverRadius: 4,
+          },
+          {
+            label: "تعدیل‌شده با تورم", data: curve.map((point) => point.real_net_incremental_profit),
+            borderColor: "#0d6f73", borderDash: [5, 4], borderWidth: 1.6,
+            tension: 0.25, pointRadius: 0, pointHoverRadius: 4,
+          },
+        ],
+      },
+      options: {
+        plugins: {
+          legend: { display: true, position: "top", align: "start", labels: { usePointStyle: true, boxWidth: 8 } },
+          recMarker: { index: recIndex >= 0 ? recIndex : null, label: "نقطه بهینه" },
+          tooltip: {
+            title: (items) => `تخفیف ${items[0].label}٪`,
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label}: ${fmtRial(ctx.parsed.y)}`,
+              afterBody: (items) => {
+                const point = curve[items[0].dataIndex];
+                return point ? `حجم فروش پیش‌بینی‌شده: ${nfa(point.predicted_volume)} واحد` : "";
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            grid: { display: false }, border: { display: false },
+            ticks: { callback: (value, index) => `${faDigits(curve[index] ? curve[index].discount_pct : value)}٪`, maxTicksLimit: 13, font: { size: 9 } },
+          },
+          y: {
+            ...AXIS,
+            grid: { color: (ctx) => (ctx.tick.value === 0 ? "#b8b1a5" : "#eae6de") },
+            ticks: { ...AXIS.ticks, callback: (value) => fmtAxis(value) },
+          },
+        },
+      },
+    });
+
+    renderKpis("#sim-outputs", [
+      {
+        label: "حجم فروش پیش‌بینی‌شده",
+        value: `${nfa(rec.predicted_volume)} <small>واحد</small>`,
+        hint: `پوشش موجودی ${fmtPct(rec.fulfillment_pct)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "box", accent: "accent-navy",
+      },
+      {
+        label: "درآمد پیش‌بینی‌شده",
+        value: fmtRial(rec.revenue),
+        hint: `قیمت فروش ${fmtRial(result.inputs.price)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "receipt", accent: "accent-teal",
+      },
+      {
+        label: "سود ناخالص",
+        value: fmtRial(rec.gross_profit),
+        hint: `حاشیه سود ${fmtPct(rec.gross_margin_pct)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "chart", accent: "accent-green",
+      },
+      {
+        label: "هزینه تخفیف",
+        value: fmtRial(rec.discount_cost),
+        hint: `${fmtUnits(rec.sold_volume)} فروش تخفیف‌دار`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "tag", accent: "accent-amber",
+      },
+      {
+        label: "اثر جانشینی",
+        value: fmtRial(rec.cannibalization_impact),
+        hint: `${fmtUnits(rec.cannibalized_units)} با نرخ ${fmtPct(result.inputs.cannibalization_rate)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "shuffle", accent: "accent-amber",
+      },
+      {
+        label: "سود افزایشی خالص",
+        value: fmtRial(rec.net_incremental_profit),
+        hint: `${uplift >= 0 ? "+" : ""}${fmtRial(uplift)} نسبت به تخفیف سنتی`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "recovery", accent: rec.net_incremental_profit >= 0 ? "accent-green" : "accent-red",
+      },
+      {
+        label: "سود خالص تعدیل‌شده با تورم",
+        value: fmtRial(rec.real_net_incremental_profit),
+        hint: `با تورم سالانه ${fmtPct(result.inputs.inflation_rate)}`,
+        tag: "پیش‌بینی", tagClass: "predicted", icon: "coins", accent: "accent-teal",
+      },
+      {
+        label: "تخفیف پیشنهادی",
+        value: fmtPct(recDiscount, recDiscount % 1 === 0 ? 0 : 1),
+        hint: `در مقابل تخفیف سنتی ${fmtPct(result.inputs.discount_pct)}`,
+        tag: "توصیه", tagClass: "actual", icon: "target", accent: "accent-navy",
+      },
+    ]);
+
+    $("#sim-comparison-sub").textContent = "بدون تخفیف · تخفیف سنتی · پیشنهاد زیج";
+    $("#sim-comparison thead").innerHTML = "<tr><th>شاخص</th><th>بدون تخفیف</th><th>تخفیف سنتی</th><th>پیشنهاد زیج</th></tr>";
+    const rows = [
+      ["درصد تخفیف", fmtPct(noDiscount.discount_pct), fmtPct(traditional.discount_pct), fmtPct(rec.discount_pct)],
+      ["حجم فروش پیش‌بینی‌شده", nfa(noDiscount.predicted_volume), nfa(traditional.predicted_volume), nfa(rec.predicted_volume)],
+      ["درآمد", fmtRial(noDiscount.revenue), fmtRial(traditional.revenue), fmtRial(rec.revenue)],
+      ["سود ناخالص", fmtRial(noDiscount.gross_profit), fmtRial(traditional.gross_profit), fmtRial(rec.gross_profit)],
+      ["هزینه تخفیف", fmtRial(noDiscount.discount_cost), fmtRial(traditional.discount_cost), fmtRial(rec.discount_cost)],
+      ["اثر جانشینی", fmtRial(noDiscount.cannibalization_impact), fmtRial(traditional.cannibalization_impact), fmtRial(rec.cannibalization_impact)],
+      ["سود افزایشی خالص", fmtRial(noDiscount.net_incremental_profit), fmtRial(traditional.net_incremental_profit), fmtRial(rec.net_incremental_profit)],
+      ["سود خالص تعدیل‌شده با تورم", fmtRial(noDiscount.real_net_incremental_profit), fmtRial(traditional.real_net_incremental_profit), fmtRial(rec.real_net_incremental_profit)],
+      ["پوشش موجودی", fmtPct(noDiscount.fulfillment_pct), fmtPct(traditional.fulfillment_pct), fmtPct(rec.fulfillment_pct)],
+    ];
+    $("#sim-comparison tbody").innerHTML = rows.map((row) => `
+      <tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td class="rec-col">${row[3]}</td></tr>`).join("");
+  }
 
   const stock = result.stock_alert;
   const stockEl = $("#sim-stock");
@@ -1319,20 +1610,27 @@ async function loadScenarios() {
       container.innerHTML = `<p class="empty">هنوز سناریویی ذخیره نشده است.</p>`;
       return;
     }
-    container.innerHTML = scenarios.map((scenario) => `
+    container.innerHTML = scenarios.map((scenario) => {
+      const isInstSc = (scenario.sale_mode || (scenario.inputs && scenario.inputs.sale_mode)) === "installment";
+      const plan = scenario.recommended_plan || {};
+      const badgeText = isInstSc
+        ? (plan.months > 0 ? `قسطی ${nfa(plan.months)}م` : "نقدی")
+        : fmtPct(scenario.recommended_discount, 0);
+      return `
       <div class="scenario-item" data-scenario-id="${scenario.id}">
         <span class="product-emoji" aria-hidden="true">${escapeHtml(scenario.product.emoji || "🛒")}</span>
         <div class="sc-main">
           <strong>${escapeHtml(scenario.product.product_name || scenario.product.sku || "کالای انتخابی")}</strong>
-          <span>${escapeHtml(scenario.product.cluster || "")} · ${escapeHtml(scenario.created_at_label || "")}</span>
+          <span>${escapeHtml(scenario.product.cluster || "")} · ${isInstSc ? "فروش قسطی" : "تخفیف نقدی"} · ${escapeHtml(scenario.created_at_label || "")}</span>
         </div>
         <div class="sc-value">
-          <strong>${fmtPct(scenario.recommended_discount, 0)}</strong>
+          <strong>${badgeText}</strong>
           <span>سود: ${fmtRial(scenario.recommended.net_incremental_profit)}</span>
         </div>
         <button class="btn btn-secondary btn-sm" data-load>بارگذاری</button>
         <button class="icon-btn" data-delete aria-label="حذف سناریو">×</button>
-      </div>`).join("");
+      </div>`;
+    }).join("");
 
     $$("#sim-scenarios [data-load]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -1360,6 +1658,8 @@ async function loadScenarios() {
 
 async function loadScenarioIntoForm(scenario) {
   const inputs = scenario.inputs || {};
+  const mode = scenario.sale_mode || inputs.sale_mode || "discount";
+  setSimMode(mode);
   if (scenario.product.sku) $("#sim-sku").value = scenario.product.sku;
   if (scenario.product.cluster && state.meta.clusters.includes(scenario.product.cluster)) {
     $("#sim-cluster").value = scenario.product.cluster;
@@ -1379,6 +1679,19 @@ async function loadScenarioIntoForm(scenario) {
   $("#sim-cannibalization").value = inputs.cannibalization_rate;
   $("#sim-duration").value = inputs.duration_days;
   $("#sim-baseline").value = inputs.baseline_daily_units;
+  if (mode === "installment") {
+    $("#sim-inst-preset").value = "custom";
+    $("#sim-inst-method").value = inputs.installment_method || "reducing";
+    $("#sim-inst-months").value = inputs.installment_months ?? 6;
+    $("#sim-inst-down").value = inputs.down_payment_pct ?? 25;
+    $("#sim-inst-rate").value = inputs.installment_rate_pct ?? 2;
+    $("#sim-inst-fee").value = inputs.platform_fee_pct ?? 0;
+    $("#sim-inst-default").value = inputs.default_rate_pct ?? 1;
+    $("#sim-financing-rate").value = inputs.financing_rate ?? 38;
+    $("#sim-inst-lift").value = inputs.installment_lift_pct ?? 20;
+    $("#sim-cash-cann").value = inputs.cash_cannibalization_rate ?? 35;
+    $("#sim-inst-discount").value = inputs.installment_discount_pct ?? 0;
+  }
   await runSimulation();
 }
 
@@ -1400,9 +1713,9 @@ async function loadReport() {
 
   renderKpis("#report-kpis", [
     {
-      label: "مجموع تخفیف‌های تحلیل‌شده",
-      value: fmtRial(k.total_discount),
-      hint: `${nfa(k.total_events)} رویداد تخفیف`,
+      label: "مجموع هزینه تخفیف و اقساط",
+      value: fmtRial(k.total_promo_cost !== undefined ? k.total_promo_cost : k.total_discount),
+      hint: k.installment_events ? `${nfa(k.total_events)} طرح (${nfa(k.installment_events)} قسطی)` : `${nfa(k.total_events)} رویداد تخفیف`,
       tag: "واقعی", icon: "receipt", accent: "accent-navy",
     },
     {
@@ -1464,7 +1777,7 @@ async function loadReport() {
       <td><div class="product-cell"><span class="product-emoji" aria-hidden="true">${escapeHtml(event.emoji || "🛒")}</span><div class="product-copy"><strong>${escapeHtml(event.product_name)}</strong><span>${escapeHtml(event.sku)} · ${escapeHtml(event.category)}</span></div></div></td>
       <td>${escapeHtml(event.cluster)}</td>
       <td>${escapeHtml(event.start_label)} – ${escapeHtml(event.end_label)}</td>
-      <td class="numeric">${fmtPct(event.discount_pct)}</td>
+      <td>${fmtPlanBadge(event)}</td>
       <td class="numeric">${nfa(event.promo_units)}</td>
       <td class="numeric ${event.net_profit_impact < 0 ? "neg" : "pos"}">${fmtRial(event.net_profit_impact)}</td>
       <td>${statusBadge(event.status)}</td>
@@ -1545,7 +1858,7 @@ async function loadPreviewTable() {
       <td>${escapeHtml(row.category)}</td>
       <td class="numeric">${nfa(row.quantity)}</td>
       <td class="numeric">${fmtRial(row.selling_price, { compact: false })}</td>
-      <td class="numeric">${fmtPct(row.discount)}</td>
+      <td>${row.payment_type === "installment" ? `<span class="badge mode-inst">قسطی ${nfa(row.installment_months)} ماهه</span>` : `<span class="badge mode-cash">${fmtPct(row.discount)}</span>`}</td>
       <td class="numeric">${nfa(row.inventory)}</td>
     </tr>`).join("") || `<tr><td colspan="9" class="empty">داده‌ای برای نمایش وجود ندارد.</td></tr>`;
 }
