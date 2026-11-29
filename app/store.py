@@ -1,4 +1,4 @@
-"""Persistence, upload validation and inflation-index handling for Zij Retail."""
+"""Persistence, upload validation and inflation-index handling for Sarfe."""
 
 from __future__ import annotations
 

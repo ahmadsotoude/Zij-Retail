@@ -1,4 +1,4 @@
-"""Zij Retail FastAPI application: calculation API, data management and exports."""
+"""Sarfe FastAPI application: calculation API, data management and exports."""
 
 from __future__ import annotations
 
@@ -22,8 +22,8 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="Zij Retail API",
-    description="Inflation-native promotion and incremental-profit engine for Iranian retail (Zij Engineering Group)",
+    title="Sarfe API",
+    description="Inflation-native promotion and incremental-profit engine for Iranian retail (Sarfe)",
     version="0.3.0",
     lifespan=lifespan,
 )
@@ -196,7 +196,7 @@ def simulate_export_pdf(payload: dict = Body(...)):
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="ZijRetail-Promotion-Simulation.pdf"'},
+        headers={"Content-Disposition": 'attachment; filename="Sarfe-Promotion-Simulation.pdf"'},
     )
 
 
@@ -263,7 +263,7 @@ def report_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": 'attachment; filename="ZijRetail-Executive-Impact-Report.pdf"'},
+        headers={"Content-Disposition": 'attachment; filename="Sarfe-Executive-Impact-Report.pdf"'},
     )
 
 
@@ -279,7 +279,7 @@ def report_excel(
     return Response(
         content=excel_bytes,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": 'attachment; filename="ZijRetail-Executive-Impact-Report.xlsx"'},
+        headers={"Content-Disposition": 'attachment; filename="Sarfe-Executive-Impact-Report.xlsx"'},
     )
 
 
@@ -377,7 +377,7 @@ def download_template():
     path = store.DATA_DIR / "sales_template.csv"
     if not path.exists():
         raise HTTPException(status_code=404, detail="قالب داده در دسترس نیست.")
-    return FileResponse(path, media_type="text/csv", filename="ZijRetail-sales-template.csv")
+    return FileResponse(path, media_type="text/csv", filename="Sarfe-sales-template.csv")
 
 
 @app.get("/api/data/promo-calendar")
@@ -386,7 +386,7 @@ def download_promo_calendar():
     path = store.DATA_DIR / "mock_promo_calendar.csv"
     if not path.exists():
         raise HTTPException(status_code=404, detail="تقویم پروموشن آزمایشی در دسترس نیست.")
-    return FileResponse(path, media_type="text/csv", filename="ZijRetail-mock-promo-calendar.csv")
+    return FileResponse(path, media_type="text/csv", filename="Sarfe-mock-promo-calendar.csv")
 
 
 @app.exception_handler(404)

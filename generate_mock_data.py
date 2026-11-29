@@ -1,4 +1,4 @@
-"""Zij Retail mock dataset generator.
+"""Sarfe mock dataset generator.
 
 Creates realistic Iranian retail sales history (Rial, Persian product names,
 emoji identity per SKU, monthly CPI-style inflation, and promotional events
@@ -380,13 +380,13 @@ def generate(out_dir: Path, seed: int = 42, days: int | None = None) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Generate Zij Retail mock retail data")
+    parser = argparse.ArgumentParser(description="Generate Sarfe mock retail data")
     parser.add_argument("--out", default="data", help="output directory")
     parser.add_argument("--days", type=int, default=None, help="number of days (default 365)")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
     result = generate(Path(args.out), seed=args.seed, days=args.days)
-    print("Zij Retail mock dataset generated:")
+    print("Sarfe mock dataset generated:")
     for key, value in result.items():
         print(f"  {key}: {value}")
 

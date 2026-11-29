@@ -1,4 +1,4 @@
-"""PDF and Excel exports for the Zij Retail executive report and simulator."""
+"""PDF and Excel exports for the Sarfe executive report and simulator."""
 
 from __future__ import annotations
 
@@ -37,13 +37,13 @@ class ReasonPDF(FPDF):
         self.add_font("Vazir", "B", str(FONT_BOLD))
         self.set_text_shaping(True)
         self.set_font("Vazir", "", 9)
-        self.title_text = "Zij Retail"
+        self.title_text = "Sarfe"
 
     def footer(self) -> None:
         self.set_y(-14)
         self.set_font("Vazir", "", 7.5)
         self.set_text_color(*MUTED)
-        self.cell(0, 8, f"زیج ریتیل · گزارش تولیدشده توسط موتور محاسباتی · صفحه {to_persian_digits(self.page_no())}", align="C")
+        self.cell(0, 8, f"صرفه · گزارش تولیدشده توسط موتور محاسباتی · صفحه {to_persian_digits(self.page_no())}", align="C")
 
     def header_band(self, title: str, subtitle: str, meta_lines: list[str]) -> None:
         self.set_fill_color(*NAVY)
@@ -51,7 +51,7 @@ class ReasonPDF(FPDF):
         self.set_xy(14, 10)
         self.set_font("Vazir", "B", 8)
         self.set_text_color(170, 190, 215)
-        self.cell(0, 5, "ZIJ RETAIL  |  INFLATION-NATIVE PROMOTION & PROFIT INTELLIGENCE", align="R")
+        self.cell(0, 5, "SARFE  |  INFLATION-NATIVE PROMOTION & PROFIT INTELLIGENCE", align="R")
         self.set_xy(14, 16)
         self.set_font("Vazir", "B", 18)
         self.set_text_color(*WHITE)
@@ -368,7 +368,7 @@ def report_excel(report: dict) -> bytes:
     summary = workbook.active
     summary.title = "خلاصه مدیریتی"
     summary.sheet_view.rightToLeft = True
-    summary["B2"] = "گزارش اثر مدیریتی زیج ریتیل"
+    summary["B2"] = "گزارش اثر مدیریتی صرفه"
     summary["B2"].font = title_font
     summary["B3"] = "خلاصه عملکرد تخفیف‌ها و فرصت‌های بهبود سود"
     summary["B3"].font = muted_font
@@ -400,7 +400,7 @@ def report_excel(report: dict) -> bytes:
         ("تعداد تخفیف سودآور", kpis["green_count"]),
         ("تعداد تخفیف با ریسک جانشینی", kpis["yellow_count"]),
         ("تعداد تخفیف هدررفت سود", kpis["red_count"]),
-        ("سود افزایشی تخمینی پیشنهاد زیج نسبت به تخفیف سنتی (ریال)", report["estimated_uplift_vs_traditional"]),
+        ("سود افزایشی تخمینی پیشنهاد صرفه نسبت به تخفیف سنتی (ریال)", report["estimated_uplift_vs_traditional"]),
         ("سود ناخالص اسمی (ریال)", report["nominal_gp"]),
         ("سود ناخالص تعدیل‌شده با تورم (ریال)", report["real_gp"]),
     ]
@@ -556,7 +556,7 @@ def simulation_pdf(result: dict, product: dict, user: str = "") -> bytes:
         f"خوشه: {product.get('cluster', '—')}",
         f"تاریخ: {result.get('generated_at', '')[:10]}",
     ]
-    pdf.header_band("گزارش شبیه‌سازی پروموشن", "مقایسه سناریوی بدون تخفیف، تخفیف سنتی و پیشنهاد زیج", meta)
+    pdf.header_band("گزارش شبیه‌سازی پروموشن", "مقایسه سناریوی بدون تخفیف، تخفیف سنتی و پیشنهاد صرفه", meta)
 
     inputs = result["inputs"]
     pdf.section_title("۱. پارامترهای شبیه‌سازی")
@@ -579,7 +579,7 @@ def simulation_pdf(result: dict, product: dict, user: str = "") -> bytes:
 
     recommended = result["recommended"]
     pdf.set_y(pdf.get_y() + 2)
-    pdf.kpi_card(106, pdf.get_y(), 90, 22, "درصد تخفیف پیشنهادی زیج", to_persian_digits(f"{result['recommended_discount']:.0f}") + "٪", "نقطه حداکثر سود افزایشی خالص با محدودیت موجودی", GREEN)
+    pdf.kpi_card(106, pdf.get_y(), 90, 22, "درصد تخفیف پیشنهادی صرفه", to_persian_digits(f"{result['recommended_discount']:.0f}") + "٪", "نقطه حداکثر سود افزایشی خالص با محدودیت موجودی", GREEN)
     pdf.kpi_card(14, pdf.get_y(), 88, 22, "سود افزایشی خالص (تعدیل‌شده با تورم)", format_rial(recommended["real_net_incremental_profit"], compact=True), "در مقایسه با عدم اجرای تخفیف", NAVY)
     pdf.set_y(pdf.get_y() + 27)
 

@@ -1,7 +1,7 @@
 "use strict";
 
 /* ------------------------------------------------------------------ */
-/*  Zij Retail dashboard — Persian RTL front-end                        */
+/*  Sarfe dashboard — Persian RTL front-end                        */
 /* ------------------------------------------------------------------ */
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -552,7 +552,7 @@ function setPage(page) {
   state.page = page;
   $$(".page").forEach((section) => section.classList.toggle("is-active", section.id === `page-${page}`));
   $$(".nav-item").forEach((item) => item.classList.toggle("is-active", item.dataset.page === page));
-  $("#page-title").textContent = PAGE_TITLES[page] || "زیج ریتیل";
+  $("#page-title").textContent = PAGE_TITLES[page] || "صرفه";
   document.body.classList.remove("nav-open");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -1302,7 +1302,7 @@ async function exportSimulation() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(simPayload()),
-    }, "ZijRetail-Promotion-Simulation.pdf");
+    }, "Sarfe-Promotion-Simulation.pdf");
     toast("خروجی PDF شبیه‌سازی دانلود شد.");
   } catch (error) {
     handleError(error);
@@ -1480,13 +1480,13 @@ async function loadReport() {
 function bindReportControls() {
   $("#report-pdf").addEventListener("click", async () => {
     try {
-      await downloadResponse(`/api/report/export/pdf${qs(globalParams())}`, {}, "ZijRetail-Executive-Impact-Report.pdf");
+      await downloadResponse(`/api/report/export/pdf${qs(globalParams())}`, {}, "Sarfe-Executive-Impact-Report.pdf");
       toast("خروجی PDF گزارش دانلود شد.");
     } catch (error) { handleError(error); }
   });
   $("#report-excel").addEventListener("click", async () => {
     try {
-      await downloadResponse(`/api/report/export/excel${qs(globalParams())}`, {}, "ZijRetail-Executive-Impact-Report.xlsx");
+      await downloadResponse(`/api/report/export/excel${qs(globalParams())}`, {}, "Sarfe-Executive-Impact-Report.xlsx");
       toast("خروجی Excel گزارش دانلود شد.");
     } catch (error) { handleError(error); }
   });

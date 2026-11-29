@@ -1,4 +1,4 @@
-"""Zij Retail calculation engine.
+"""Sarfe calculation engine.
 
 All business logic lives here, independent from the web layer, so it can be
 tested and replaced without touching the UI. Amounts are in Rial.
@@ -1055,7 +1055,7 @@ def run_simulation(params: dict) -> dict:
     comparison = [
         {"label": "بدون تخفیف", "key": "no_discount", **no_discount},
         {"label": "تخفیف سنتی", "key": "traditional", **traditional},
-        {"label": "پیشنهاد زیج", "key": "recommended", **recommended},
+        {"label": "پیشنهاد صرفه", "key": "recommended", **recommended},
     ]
 
     return {
@@ -1192,7 +1192,7 @@ def report_payload(
     }
 
     return {
-        "title": "گزارش اثر مدیریتی زیج ریتیل",
+        "title": "گزارش اثر مدیریتی صرفه",
         "subtitle": "خلاصه عملکرد تخفیف‌ها و فرصت‌های بهبود سود",
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "generated_at_label": format_datetime_label(datetime.now()),

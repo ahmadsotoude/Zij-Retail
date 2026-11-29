@@ -1,6 +1,6 @@
-# Zij Retail
+# Sarfe
 
-Zij Retail is a Persian-language retail promotion and profit intelligence app. It analyzes sales data to help teams understand discount performance, identify potential profit leakage, and evaluate promotion scenarios. Its calculations account for inflation and support reports and data imports.
+Sarfe is a Persian-language retail promotion and profit intelligence app. It analyzes sales data to help teams understand discount performance, identify potential profit leakage, and evaluate promotion scenarios. Its calculations account for inflation and support reports and data imports.
 
 ## Features
 

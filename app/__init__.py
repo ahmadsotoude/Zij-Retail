@@ -1,1 +1,1 @@
-"""Zij Retail application package."""
+"""Sarfe application package."""
